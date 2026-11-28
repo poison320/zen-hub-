@@ -695,14 +695,13 @@ local function FarmAtivo()
 
 
     return _G.StartFarm and (
-        _G.Level or  
         _G.AutoFarm_Bone or  
         _G.AutoFarm_Cake or  
         _G.FarmMastery_Dev or  
         _G.FarmMastery_G or  
         (getgenv()).AutoMaterial or  
         _G.AutoTyrant or
-        _G.SailBoat_Hydra or _G.WardenBoss or _G.AutoFactory or _G.HighestMirage or _G.HCM or _G.PGB or _G.Leviathan1 or _G.UPGDrago or _G.Complete_Trials or _G.TpDrago_Prehis or _G.BuyDrago or _G.AutoFireFlowers or _G.DT_Uzoth or _G.AutoBerry or _G.Prehis_Find or _G.Prehis_Skills or _G.Prehis_DB or _G.Prehis_DE or _G.FarmBlazeEM or _G.Dojoo or _G.CollectPresent or _G.AutoLawKak or _G.TpLab or _G.AutoPhoenixF or _G.AutoFarmChest or _G.AutoHytHallow or _G.LongsWord or _G.BlackSpikey or _G.AutoHolyTorch or _G.TrainDrago or _G.AutoSaber or _G.FarmMastery_Dev or _G.CitizenQuest or _G.AutoEctoplasm or _G.KeysRen or _G.Auto_Rainbow_Haki or _G.obsFarm or _G.AutoBigmom or _G.Doughv2 or _G.AuraBoss or _G.Raiding or _G.Auto_Cavender or _G.TpPly or _G.Bartilo_Quest or _G.Level or _G.FarmEliteHunt or _G.AutoZou or _G.AutoFarm_Bone or (getgenv()).AutoMaterial or _G.CraftVM or _G.FrozenTP or _G.TPDoor or _G.AcientOne or _G.AutoFarmNear or _G.AutoRaidCastle or _G.DarkBladev3 or _G.AutoFarmRaid or _G.Auto_Cake_Prince or _G.Addealer or _G.TPNpc or _G.TwinHook or _G.FindMirage or _G.FarmChestM or _G.Shark or _G.TerrorShark or _G.Piranha or _G.MobCrew or _G.SeaBeast1 or _G.FishBoat or _G.Auto or _G.AutoPoleV2 or _G.Auto_SuperHuman or _G.AutoDeathStep or _G.Auto_SharkMan_Karate or _G.Auto_Electric_Claw or _G.AutoDragonTalon or _G.Auto_Def_DarkCoat or _G.Auto_God_Human or _G.Auto_Tushita or _G.AutoMatSoul or _G.AutoKenVTWO or _G.AutoSerpentBow or _G.AutoFMon or _G.Auto_Soul_Guitar or _G.TPGEAR or _G.AutoSaw or _G.AutoTridentW2 or _G.Auto_StartRaid or _G.AutoEvoRace or _G.AutoGetQuestBounty or _G.MarinesCoat or _G.TravelDres or _G.Defeating or _G.DummyMan or _G.Auto_Yama or _G.Auto_SwanGG or _G.SwanCoat or _G.AutoEcBoss or _G.Auto_Mink or _G.Auto_Human or _G.Auto_Skypiea or _G.Auto_Fish or _G.CDK_TS or _G.CDK_YM or _G.CDK or _G.AutoFarmGodChalice or _G.AutoFistDarkness or _G.AutoMiror or _G.Teleport or _G.AutoKilo or _G.AutoGetUsoap or _G.Praying or _G.TryLucky or _G.AutoColShad or _G.AutoUnHaki or _G.Auto_DonAcces or _G.AutoRipIngay or _G.DragoV3 or _G.DragoV1 or _G.SailBoats or NextIs or _G.FarmGodChalice or _G.IceBossRen or senth or senth2 or _G.Lvthan or _G.beasthunter or _G.DangerLV or _G.Relic123 or _G.tweenKitsune or _G.Collect_Ember or _G.AutofindKitIs or _G.snaguine or _G.TwFruits or _G.tweenKitShrine or _G.Tp_LgS or _G.Tp_MasterA or _G.tweenShrine or _G.FarmMastery_G or _G.FarmMastery_S
+        _G.SailBoat_Hydra or _G.WardenBoss or _G.AutoFactory or _G.HighestMirage or _G.HCM or _G.PGB or _G.Leviathan1 or _G.UPGDrago or _G.Complete_Trials or _G.TpDrago_Prehis or _G.BuyDrago or _G.AutoFireFlowers or _G.DT_Uzoth or _G.AutoBerry or _G.Prehis_Find or _G.Prehis_Skills or _G.Prehis_DB or _G.Prehis_DE or _G.FarmBlazeEM or _G.Dojoo or _G.CollectPresent or _G.AutoLawKak or _G.TpLab or _G.AutoPhoenixF or _G.AutoFarmChest or _G.AutoHytHallow or _G.LongsWord or _G.BlackSpikey or _G.AutoHolyTorch or _G.TrainDrago or _G.AutoSaber or _G.FarmMastery_Dev or _G.CitizenQuest or _G.AutoEctoplasm or _G.KeysRen or _G.Auto_Rainbow_Haki or _G.obsFarm or _G.AutoBigmom or _G.Doughv2 or _G.AuraBoss or _G.Raiding or _G.Auto_Cavender or _G.TpPly or _G.Bartilo_Quest or _G.FarmEliteHunt or _G.AutoZou or _G.AutoFarm_Bone or (getgenv()).AutoMaterial or _G.CraftVM or _G.FrozenTP or _G.TPDoor or _G.AcientOne or _G.AutoFarmNear or _G.AutoRaidCastle or _G.DarkBladev3 or _G.AutoFarmRaid or _G.Auto_Cake_Prince or _G.Addealer or _G.TPNpc or _G.TwinHook or _G.FindMirage or _G.FarmChestM or _G.Shark or _G.TerrorShark or _G.Piranha or _G.MobCrew or _G.SeaBeast1 or _G.FishBoat or _G.Auto or _G.AutoPoleV2 or _G.Auto_SuperHuman or _G.AutoDeathStep or _G.Auto_SharkMan_Karate or _G.Auto_Electric_Claw or _G.AutoDragonTalon or _G.Auto_Def_DarkCoat or _G.Auto_God_Human or _G.Auto_Tushita or _G.AutoMatSoul or _G.AutoKenVTWO or _G.AutoSerpentBow or _G.AutoFMon or _G.Auto_Soul_Guitar or _G.TPGEAR or _G.AutoSaw or _G.AutoTridentW2 or _G.Auto_StartRaid or _G.AutoEvoRace or _G.AutoGetQuestBounty or _G.MarinesCoat or _G.TravelDres or _G.Defeating or _G.DummyMan or _G.Auto_Yama or _G.Auto_SwanGG or _G.SwanCoat or _G.AutoEcBoss or _G.Auto_Mink or _G.Auto_Human or _G.Auto_Skypiea or _G.Auto_Fish or _G.CDK_TS or _G.CDK_YM or _G.CDK or _G.AutoFarmGodChalice or _G.AutoFistDarkness or _G.AutoMiror or _G.Teleport or _G.AutoKilo or _G.AutoGetUsoap or _G.Praying or _G.TryLucky or _G.AutoColShad or _G.AutoUnHaki or _G.Auto_DonAcces or _G.AutoRipIngay or _G.DragoV3 or _G.DragoV1 or _G.SailBoats or NextIs or _G.FarmGodChalice or _G.IceBossRen or senth or senth2 or _G.Lvthan or _G.beasthunter or _G.DangerLV or _G.Relic123 or _G.tweenKitsune or _G.Collect_Ember or _G.AutofindKitIs or _G.snaguine or _G.TwFruits or _G.tweenKitShrine or _G.Tp_LgS or _G.Tp_MasterA or _G.tweenShrine or _G.FarmMastery_G or _G.FarmMastery_S
     )
 end
 
@@ -1340,7 +1339,7 @@ end;
 IB_SAFE(function() spawn(function()
 	while task.wait() do
 		pcall(function()
-			if _G.SailBoat_Hydra or _G.WardenBoss or _G.AutoFactory or _G.HighestMirage or _G.HCM or _G.PGB or _G.Leviathan1 or _G.UPGDrago or _G.Complete_Trials or _G.TpDrago_Prehis or _G.BuyDrago or _G.AutoFireFlowers or _G.DT_Uzoth or _G.AutoBerry or _G.Prehis_Find or _G.Prehis_Skills or _G.Prehis_DB or _G.Prehis_DE or _G.FarmBlazeEM or _G.Dojoo or _G.CollectPresent or _G.AutoLawKak or _G.TpLab or _G.AutoPhoenixF or _G.AutoFarmChest or _G.AutoHytHallow or _G.LongsWord or _G.BlackSpikey or _G.AutoHolyTorch or _G.TrainDrago or _G.AutoSaber or _G.FarmMastery_Dev or _G.CitizenQuest or _G.AutoEctoplasm or _G.KeysRen or _G.Auto_Rainbow_Haki or _G.obsFarm or _G.AutoBigmom or _G.Doughv2 or _G.AuraBoss or _G.Raiding or _G.Auto_Cavender or _G.TpPly or _G.Bartilo_Quest or _G.Level or _G.FarmEliteHunt or _G.AutoZou or _G.AutoFarm_Bone or (getgenv()).AutoMaterial or _G.CraftVM or _G.FrozenTP or _G.TPDoor or _G.AcientOne or _G.AutoFarmNear or _G.AutoRaidCastle or _G.DarkBladev3 or _G.AutoFarmRaid or _G.Auto_Cake_Prince or _G.Addealer or _G.TPNpc or _G.TwinHook or _G.FindMirage or _G.FarmChestM or _G.Shark or _G.TerrorShark or _G.Piranha or _G.MobCrew or _G.SeaBeast1 or _G.FishBoat or _G.Auto or _G.AutoPoleV2 or _G.Auto_SuperHuman or _G.AutoDeathStep or _G.Auto_SharkMan_Karate or _G.Auto_Electric_Claw or _G.AutoDragonTalon or _G.Auto_Def_DarkCoat or _G.Auto_God_Human or _G.Auto_Tushita or _G.AutoMatSoul or _G.AutoKenVTWO or _G.AutoSerpentBow or _G.AutoFMon or _G.Auto_Soul_Guitar or _G.TPGEAR or _G.AutoSaw or _G.AutoTridentW2 or _G.Auto_StartRaid or _G.AutoEvoRace or _G.AutoGetQuestBounty or _G.MarinesCoat or _G.TravelDres or _G.Defeating or _G.DummyMan or _G.Auto_Yama or _G.Auto_SwanGG or _G.SwanCoat or _G.AutoEcBoss or _G.Auto_Mink or _G.Auto_Human or _G.Auto_Skypiea or _G.Auto_Fish or _G.CDK_TS or _G.CDK_YM or _G.CDK or _G.AutoFarmGodChalice or _G.AutoFistDarkness or _G.AutoMiror or _G.Teleport or _G.AutoKilo or _G.AutoGetUsoap or _G.Praying or _G.TryLucky or _G.AutoColShad or _G.AutoUnHaki or _G.Auto_DonAcces or _G.AutoRipIngay or _G.DragoV3 or _G.DragoV1 or _G.SailBoats or NextIs or _G.FarmGodChalice or _G.IceBossRen or senth or senth2 or _G.Lvthan or _G.beasthunter or _G.DangerLV or _G.Relic123 or _G.tweenKitsune or _G.Collect_Ember or _G.AutofindKitIs or _G.snaguine or _G.TwFruits or _G.tweenKitShrine or _G.Tp_LgS or _G.Tp_MasterA or _G.tweenShrine or _G.FarmMastery_G or _G.FarmMastery_S then
+			if _G.SailBoat_Hydra or _G.WardenBoss or _G.AutoFactory or _G.HighestMirage or _G.HCM or _G.PGB or _G.Leviathan1 or _G.UPGDrago or _G.Complete_Trials or _G.TpDrago_Prehis or _G.BuyDrago or _G.AutoFireFlowers or _G.DT_Uzoth or _G.AutoBerry or _G.Prehis_Find or _G.Prehis_Skills or _G.Prehis_DB or _G.Prehis_DE or _G.FarmBlazeEM or _G.Dojoo or _G.CollectPresent or _G.AutoLawKak or _G.TpLab or _G.AutoPhoenixF or _G.AutoFarmChest or _G.AutoHytHallow or _G.LongsWord or _G.BlackSpikey or _G.AutoHolyTorch or _G.TrainDrago or _G.AutoSaber or _G.FarmMastery_Dev or _G.CitizenQuest or _G.AutoEctoplasm or _G.KeysRen or _G.Auto_Rainbow_Haki or _G.obsFarm or _G.AutoBigmom or _G.Doughv2 or _G.AuraBoss or _G.Raiding or _G.Auto_Cavender or _G.TpPly or _G.Bartilo_Quest or _G.FarmEliteHunt or _G.AutoZou or _G.AutoFarm_Bone or (getgenv()).AutoMaterial or _G.CraftVM or _G.FrozenTP or _G.TPDoor or _G.AcientOne or _G.AutoFarmNear or _G.AutoRaidCastle or _G.DarkBladev3 or _G.AutoFarmRaid or _G.Auto_Cake_Prince or _G.Addealer or _G.TPNpc or _G.TwinHook or _G.FindMirage or _G.FarmChestM or _G.Shark or _G.TerrorShark or _G.Piranha or _G.MobCrew or _G.SeaBeast1 or _G.FishBoat or _G.Auto or _G.AutoPoleV2 or _G.Auto_SuperHuman or _G.AutoDeathStep or _G.Auto_SharkMan_Karate or _G.Auto_Electric_Claw or _G.AutoDragonTalon or _G.Auto_Def_DarkCoat or _G.Auto_God_Human or _G.Auto_Tushita or _G.AutoMatSoul or _G.AutoKenVTWO or _G.AutoSerpentBow or _G.AutoFMon or _G.Auto_Soul_Guitar or _G.TPGEAR or _G.AutoSaw or _G.AutoTridentW2 or _G.Auto_StartRaid or _G.AutoEvoRace or _G.AutoGetQuestBounty or _G.MarinesCoat or _G.TravelDres or _G.Defeating or _G.DummyMan or _G.Auto_Yama or _G.Auto_SwanGG or _G.SwanCoat or _G.AutoEcBoss or _G.Auto_Mink or _G.Auto_Human or _G.Auto_Skypiea or _G.Auto_Fish or _G.CDK_TS or _G.CDK_YM or _G.CDK or _G.AutoFarmGodChalice or _G.AutoFistDarkness or _G.AutoMiror or _G.Teleport or _G.AutoKilo or _G.AutoGetUsoap or _G.Praying or _G.TryLucky or _G.AutoColShad or _G.AutoUnHaki or _G.Auto_DonAcces or _G.AutoRipIngay or _G.DragoV3 or _G.DragoV1 or _G.SailBoats or NextIs or _G.FarmGodChalice or _G.IceBossRen or senth or senth2 or _G.Lvthan or _G.beasthunter or _G.DangerLV or _G.Relic123 or _G.tweenKitsune or _G.Collect_Ember or _G.AutofindKitIs or _G.snaguine or _G.TwFruits or _G.tweenKitShrine or _G.Tp_LgS or _G.Tp_MasterA or _G.tweenShrine or _G.FarmMastery_G or _G.FarmMastery_S then
 				shouldTween = true;
 				if not plr.Character.HumanoidRootPart:FindFirstChild("BodyClip") then
 					local I = Instance.new("BodyVelocity");
@@ -3676,6 +3675,50 @@ IB_SAFE(function() v2:AddToggle({
 })
 end, 3331)
 
+-- ===== Bring Mobs (below player) =====
+IB_SAFE(function() _G.BringMobsBelow = GetSetting("BringMobsBelow_Save", false)
+end, 3332)
+
+IB_SAFE(function() v2:AddToggle({
+    Name = "Bring Mobs",
+    Default = GetSetting("BringMobsBelow_Save", false),
+    Callback = function(v)
+        _G.BringMobsBelow = v
+        _G.SaveData["BringMobsBelow_Save"] = v
+        SaveSettings()
+    end
+})
+end, 3333)
+
+IB_SAFE(function() task.spawn(function()
+    local BRING_RANGE = 200   -- studs around the player
+    local BRING_DEPTH = 25    -- studs below the player (matches the farm hover height, so you don't drift)
+    while task.wait(0.1) do
+        if _G.BringMobsBelow then
+            pcall(function()
+                local lp = game.Players.LocalPlayer
+                local hrp = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+                local folder = workspace:FindFirstChild("Enemies")
+                if not hrp or not folder then return end
+                local point = hrp.Position - Vector3.new(0, BRING_DEPTH, 0)
+                for _, mob in ipairs(folder:GetChildren()) do
+                    local hum = mob:FindFirstChildOfClass("Humanoid")
+                    local root = mob:FindFirstChild("HumanoidRootPart")
+                    if hum and root and hum.Health > 0
+                        and not mob:GetAttribute("IsBoss") and not mob:GetAttribute("IsRaid") and not mob:GetAttribute("RaidMob")
+                        and (root.Position - hrp.Position).Magnitude <= BRING_RANGE then
+                        root.CFrame = CFrame.new(point)
+                        root.AssemblyLinearVelocity = Vector3.zero
+                        root.AssemblyAngularVelocity = Vector3.zero
+                    end
+                end
+                pcall(function() sethiddenproperty(lp, "SimulationRadius", math.huge) end)
+            end)
+        end
+    end
+end)
+end, 3334)
+
 
 
 
@@ -3854,11 +3897,13 @@ end
 
 IB_SAFE(function() spawn(function()
     local VaseIndex = 1
-    
+    local TyrantQuestAt = -math.huge
+    local lastTyrantErr
+
     while task.wait() do
 
         if _G.AutoTyrant and _G.StartFarm then
-            pcall(function()
+            local okT, errT = pcall(function()
                 local plr = game.Players.LocalPlayer
                 local boss = workspace.Enemies:FindFirstChild("Tyrant of the Skies")
                 local eyes = GetEyesCount()
@@ -3912,8 +3957,9 @@ IB_SAFE(function() spawn(function()
 
                 else
                     local TargetData = GetTargetByLevel() 
-                    local QuestUI = plr.PlayerGui.Main.Quest
-                    local hasQuest = QuestUI.Visible
+                    local MainGui = plr.PlayerGui:FindFirstChild("Main")
+                    local QuestUI = MainGui and MainGui:FindFirstChild("Quest")
+                    local hasQuest = (QuestUI and QuestUI.Visible) or ((os.clock() - TyrantQuestAt) < (QuestUI and 8 or 45))
 
 
                     if _G.AcceptQuest and not hasQuest then
@@ -3925,14 +3971,8 @@ IB_SAFE(function() spawn(function()
                                 char.HumanoidRootPart.CFrame = TargetData.QuestPos
                                 task.wait(0.1)
                                 game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer(unpack(TargetData.QuestArgs))
+                                TyrantQuestAt = os.clock()
                                 task.wait(0.5)
-
-                                pcall(function()
-                                    local questUI = plr.PlayerGui.Main.Quest
-                                    if questUI and questUI.Visible then
-                                        questUI.Visible = false
-                                    end
-                                end)
                             else
                                 _tp(TargetData.QuestPos)
                             end
@@ -3971,6 +4011,10 @@ IB_SAFE(function() spawn(function()
                     end
                 end
             end)
+            if not okT and tostring(errT) ~= lastTyrantErr then
+                lastTyrantErr = tostring(errT)
+                warn("[ib fremmium] Tyrant farm error: " .. lastTyrantErr)
+            end
         end
     end
 end)
@@ -4099,45 +4143,498 @@ local function GetQuestInfo()
     return title, questUI.Visible
 end
 
-IB_SAFE(function() spawn(function()
-    while task.wait() do
-        if _G.Level and _G.StartFarm then
-            pcall(function()
-                local plr = game.Players.LocalPlayer  
-                local Root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")  
-                if not Root then return end  
-                local QuestTitle = plr.PlayerGui.Main.Quest.Container.QuestTitle.Title.Text      
-                local Q = QuestNeta()  
-                if not string.find(QuestTitle, Q[5]) then game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("AbandonQuest") end      
-                if not plr.PlayerGui.Main.Quest.Visible then      
-                    TeleportConditional(Root, Q[6], TELEPORT_DISTANCE_THRESHOLD)      
-                    if (Root.Position - Q[6].Position).Magnitude <= 50 then      
-                        task.wait(1.9)  
-                        game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("StartQuest", Q[3], Q[2])
-                        task.wait(0.5)
-                        pcall(function()
-                            local questUI = plr.PlayerGui.Main.Quest
-                            if questUI and questUI.Visible then
-                                questUI.Visible = false
+-- ===== Axonic Auto Farm Lvl (replaces the old level farm) =====
+-- "Start Farm" + mode "Level" sets _G.Level; this watcher starts/stops Axonic on that flag.
+IB_SAFE(function()
+    local AxonicEnv = (getgenv and getgenv()) or _G
+    local function AxonicStart()
+        -- Axonic | Blox Fruits Auto Farm (Open Source, keyless)
+        -- Source: scriptblox.com/script/Blox-Fruits-Axonic-or-Auto-Farm-Open-Sourced-Xeno-Supported-237140
+
+        local players = game:GetService("Players")
+        local storage = game:GetService("ReplicatedStorage")
+        local workspace = game:GetService("Workspace")
+        local tweens = game:GetService("TweenService")
+        local runService = game:GetService("RunService")
+        local player = players.LocalPlayer or players.PlayerAdded:Wait()
+        local enemies = workspace:WaitForChild("Enemies")
+        local env = (getgenv and getgenv()) or _G
+
+        if type(env.AxonicRawBloxFruitsStop) == "function" then
+            env.AxonicRawBloxFruitsStop()
+        end
+
+        local sea = ({
+            [2753915549] = "sea1", [85211729168715] = "sea1",
+            [4442272183] = "sea2", [79091703265657] = "sea2",
+            [7449423635] = "sea3", [100117331123089] = "sea3",
+        })[game.PlaceId]
+        if not sea then return end
+
+        local comm = storage:WaitForChild("Remotes"):WaitForChild("CommF_")
+        local net = storage:WaitForChild("Modules"):WaitForChild("Net")
+        local registerAttack = net:FindFirstChild("RE/RegisterAttack") or net:FindFirstChild("RegisterAttack")
+        local registerHit = net:FindFirstChild("RE/RegisterHit") or net:FindFirstChild("RegisterHit")
+
+
+        local running = true
+        local speed = 75
+        local range = 65
+        local offset = Vector3.new(0, 25, 0)
+
+        local styles = {
+            ["combat"] = true, ["dark step"] = true, ["black leg"] = true,
+            ["electric"] = true, ["water kung fu"] = true, ["dragon breath"] = true,
+            ["superhuman"] = true, ["death step"] = true, ["sharkman karate"] = true,
+            ["electric claw"] = true, ["dragon talon"] = true, ["godhuman"] = true,
+            ["sanguine art"] = true,
+        }
+
+        local function melee(tool)
+            if not tool or not tool:IsA("Tool") then return false end
+            if styles[tool.Name:lower()] then return true end
+            local category = tostring(tool:GetAttribute("WeaponType") or tool.ToolTip or ""):lower()
+            return category == "melee" or category == "fighting style"
+        end
+
+        local function wanted(tool)
+            if not tool or not tool:IsA("Tool") then return false end
+            local sel = _G.SelectWeapon
+            if sel and sel ~= "" then return tool.Name == sel end
+            return melee(tool)
+        end
+
+        local function equipMelee()
+            local character = player.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if not humanoid or humanoid.Health <= 0 or wanted(character:FindFirstChildOfClass("Tool")) then return end
+
+            local bag = player:FindFirstChildOfClass("Backpack")
+            if not bag then return end
+            local choice
+            for _, tool in ipairs(bag:GetChildren()) do
+                if wanted(tool) then
+                    choice = tool
+                    if tool.Name:lower() == "combat" then break end
+                end
+            end
+            if choice then humanoid:EquipTool(choice) end
+        end
+
+        local function characterRoot()
+            local character = player.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            if humanoid and humanoid.Health > 0 then return root end
+        end
+
+        local function attack(mob)
+            local root = characterRoot()
+            local tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
+            if not root or not mob or not tool or tool.ToolTip == "Gun" then return end
+            if not registerAttack or not registerHit then return end
+
+            local hits, primary, closest = {}, nil, math.huge
+            for _, enemy in ipairs(enemies:GetChildren()) do
+                if enemy.Name == mob.Name and enemy:IsA("Model") then
+                    local humanoid = enemy:FindFirstChildOfClass("Humanoid")
+                    local targetRoot = enemy:FindFirstChild("HumanoidRootPart")
+                    if humanoid and humanoid.Health > 0 and targetRoot then
+                        local distance = (targetRoot.Position - root.Position).Magnitude
+                        if distance <= range then
+                            if distance < closest then
+                                closest = distance
+                                primary = enemy:FindFirstChild("Head") or targetRoot
                             end
-                        end)
-                    end      
-                    return      
-                end      
-                local Nearest = GetNearestMob(Q[1])  
-                if CurrentMob and G.Alive(CurrentMob) and CurrentMob.Parent then      
-                    G.Kill(CurrentMob, true)      
-                    return      
-                else CurrentMob = nil end      
-                if not Nearest then TeleportConditional(Root, Q[4], TELEPORT_DISTANCE_THRESHOLD) return end
-                CurrentMob = Nearest
-                if CurrentMob and CurrentMob:FindFirstChild("HumanoidRootPart") then _tp(CurrentMob.HumanoidRootPart.CFrame) end
-                repeat task.wait() G.Kill(CurrentMob, true) until not _G.StartFarm or not _G.Level or not CurrentMob.Parent or CurrentMob.Humanoid.Health <= 0      
-                CurrentMob = nil      
-            end)  
-        end  
+                            for _, part in ipairs(enemy:GetChildren()) do
+                                if part:IsA("BasePart") then
+                                    hits[#hits + 1] = {enemy, part}
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            if primary then
+                pcall(function()
+                    registerAttack:FireServer(0.0001)
+                    registerHit:FireServer(primary, hits)
+                end)
+            end
+        end
+
+        local quests = {
+            sea1 = {
+                {min = 1, max = 9, mob = "Bandit", id = "BanditQuest1", index = 1, position = CFrame.new(1045.96, 27.00, 1560.82)},
+                {min = 10, max = 14, mob = "Monkey", id = "JungleQuest", index = 1, position = CFrame.new(-1448.51, 67.85, 11.46)},
+                {min = 15, max = 29, mob = "Gorilla", id = "JungleQuest", index = 2, position = CFrame.new(-1129.88, 40.46, -525.42)},
+                {min = 30, max = 39, mob = "Pirate", id = "BuggyQuest1", index = 1, position = CFrame.new(-1103.51, 13.75, 3896.09)},
+                {min = 40, max = 59, mob = "Brute", id = "BuggyQuest1", index = 2, position = CFrame.new(-1140.08, 14.80, 4322.92)},
+                {min = 60, max = 74, mob = "Desert Bandit", id = "DesertQuest", index = 1, position = CFrame.new(924.79, 6.44, 4481.58)},
+                {min = 75, max = 89, mob = "Desert Officer", id = "DesertQuest", index = 2, position = CFrame.new(1608.28, 8.61, 4371.00)},
+                {min = 90, max = 99, mob = "Snow Bandit", id = "SnowQuest", index = 1, position = CFrame.new(1354.34, 87.27, -1393.94)},
+                {min = 100, max = 119, mob = "Snowman", id = "SnowQuest", index = 2, position = CFrame.new(1201.64, 144.57, -1550.06)},
+                {min = 120, max = 149, mob = "Chief Petty Officer", id = "MarineQuest2", index = 1, position = CFrame.new(-4881.23, 22.65, 4273.75)},
+                {min = 150, max = 174, mob = "Sky Bandit", id = "SkyQuest", index = 1, position = CFrame.new(-4953.20, 295.74, -2899.22)},
+                {min = 175, max = 189, mob = "Dark Master", id = "SkyQuest", index = 2, position = CFrame.new(-5259.84, 391.39, -2229.03)},
+                {min = 190, max = 209, mob = "Prisoner", id = "PrisonerQuest", index = 1, position = CFrame.new(5098.97, -0.32, 474.23)},
+                {min = 210, max = 249, mob = "Dangerous Prisoner", id = "PrisonerQuest", index = 2, position = CFrame.new(5654.56, 15.63, 866.29)},
+                {min = 250, max = 274, mob = "Toga Warrior", id = "ColosseumQuest", index = 1, position = CFrame.new(-1820.21, 51.68, -2740.66)},
+                {min = 275, max = 299, mob = "Gladiator", id = "ColosseumQuest", index = 2, position = CFrame.new(-1292.83, 56.38, -3339.03)},
+                {min = 300, max = 324, mob = "Military Soldier", id = "MagmaQuest", index = 1, position = CFrame.new(-5411.16, 11.08, 8454.29)},
+                {min = 325, max = 374, mob = "Military Spy", id = "MagmaQuest", index = 2, position = CFrame.new(-5802.86, 86.26, 8828.85)},
+                {min = 375, max = 399, mob = "Fishman Warrior", id = "FishmanQuest", index = 1, position = CFrame.new(60878.30, 18.48, 1543.75)},
+                {min = 400, max = 449, mob = "Fishman Commando", id = "FishmanQuest", index = 2, position = CFrame.new(61922.63, 18.48, 1493.93)},
+                {min = 450, max = 474, mob = "God's Guard", id = "SkyExp1Quest", index = 1, position = CFrame.new(-4710.04, 845.27, -1927.30)},
+                {min = 475, max = 524, mob = "Shanda", id = "SkyExp1Quest", index = 2, position = CFrame.new(-7678.48, 5566.40, -497.21)},
+                {min = 525, max = 549, mob = "Royal Squad", id = "SkyExp2Quest", index = 1, position = CFrame.new(-7624.25, 5658.13, -1467.35)},
+                {min = 550, max = 624, mob = "Royal Soldier", id = "SkyExp2Quest", index = 2, position = CFrame.new(-7836.75, 5645.66, -1790.62)},
+                {min = 625, max = 649, mob = "Galley Pirate", id = "FountainQuest", index = 1, position = CFrame.new(5551.02, 78.90, 3930.41)},
+                {min = 650, max = math.huge, mob = "Galley Captain", id = "FountainQuest", index = 2, position = CFrame.new(5441.95, 42.50, 4950.09)},
+            },
+            sea2 = {
+                {min = 700, max = 724, mob = "Raider", id = "Area1Quest", index = 1, position = CFrame.new(-728.32, 52.77, 2345.77)},
+                {min = 725, max = 774, mob = "Mercenary", id = "Area1Quest", index = 2, position = CFrame.new(-1004.32, 80.15, 1424.61)},
+                {min = 775, max = 799, mob = "Swan Pirate", id = "Area2Quest", index = 1, position = CFrame.new(1068.66, 137.61, 1322.10)},
+                {min = 800, max = 874, mob = "Factory Staff", id = "Area2Quest", index = 2, position = CFrame.new(73.07, 81.86, -27.47)},
+                {min = 875, max = 899, mob = "Marine Lieutenant", id = "MarineQuest3", index = 1, position = CFrame.new(-2821.37, 75.89, -3070.08)},
+                {min = 900, max = 949, mob = "Marine Captain", id = "MarineQuest3", index = 2, position = CFrame.new(-1861.23, 80.17, -3254.69)},
+                {min = 950, max = 974, mob = "Zombie", id = "ZombieQuest", index = 1, position = CFrame.new(-5657.77, 78.96, -928.68)},
+                {min = 975, max = 999, mob = "Vampire", id = "ZombieQuest", index = 2, position = CFrame.new(-6037.66, 32.18, -1340.65)},
+                {min = 1000, max = 1049, mob = "Snow Trooper", id = "SnowMountainQuest", index = 1, position = CFrame.new(549.14, 427.38, -5563.69)},
+                {min = 1050, max = 1099, mob = "Winter Warrior", id = "SnowMountainQuest", index = 2, position = CFrame.new(1142.74, 475.63, -5199.41)},
+                {min = 1100, max = 1124, mob = "Lab Subordinate", id = "IceSideQuest", index = 1, position = CFrame.new(-5707.47, 15.95, -4513.39)},
+                {min = 1125, max = 1174, mob = "Horned Warrior", id = "IceSideQuest", index = 2, position = CFrame.new(-6341.36, 15.95, -5723.16)},
+                {min = 1175, max = 1199, mob = "Magma Ninja", id = "FireSideQuest", index = 1, position = CFrame.new(-5449.67, 76.65, -5808.20)},
+                {min = 1200, max = 1249, mob = "Lava Pirate", id = "FireSideQuest", index = 2, position = CFrame.new(-5213.33, 49.73, -4701.45)},
+                {min = 1250, max = 1274, mob = "Ship Deckhand", id = "ShipQuest1", index = 1, position = CFrame.new(1206.05859, 149.568085, 33092.4883)},
+                {min = 1275, max = 1299, mob = "Ship Engineer", id = "ShipQuest1", index = 2, position = CFrame.new(1036.78174, 64.2843781, 33074.1406)},
+                {min = 1300, max = 1324, mob = "Ship Steward", id = "ShipQuest2", index = 1, position = CFrame.new(1006.87549, 149.008331, 33366.9531)},
+                {min = 1325, max = 1349, mob = "Ship Officer", id = "ShipQuest2", index = 2, position = CFrame.new(1182.53186, 204.897339, 33445.6094)},
+                {min = 1350, max = 1374, mob = "Arctic Warrior", id = "FrostQuest", index = 1, position = CFrame.new(5966.24, 62.97, -6179.38)},
+                {min = 1375, max = 1424, mob = "Snow Lurker", id = "FrostQuest", index = 2, position = CFrame.new(5407.07, 69.19, -6880.88)},
+                {min = 1425, max = 1450, mob = "Sea Soldier", id = "ForgottenQuest", index = 1, position = CFrame.new(-2898.77637, 27.0079823, -9776.4082)},
+                {min = 1450, max = math.huge, mob = "Water Fighter", id = "ForgottenQuest", index = 2, position = CFrame.new(-3309.07349, 325.16803, -10422.4375)},
+            },
+            sea3 = {
+                {min = 1500, max = 1524, mob = "Pirate Millionaire", id = "PiratePortQuest", index = 1, position = CFrame.new(-246.00, 47.31, 5584.10)},
+                {min = 1525, max = 1574, mob = "Pistol Billionaire", id = "PiratePortQuest", index = 2, position = CFrame.new(-187.33, 86.24, 6013.51)},
+                {min = 1575, max = 1599, mob = "Dragon Crew Warrior", id = "DragonCrewQuest", index = 1, position = CFrame.new(7014.84, 196.36, -1024.29)},
+                {min = 1600, max = 1624, mob = "Dragon Crew Archer", id = "DragonCrewQuest", index = 2, position = CFrame.new(6792.60, 535.42, 454.47)},
+                {min = 1625, max = 1649, mob = "Hydra Enforcer", id = "VenomCrewQuest", index = 1, position = CFrame.new(4704.02, 1043.86, 679.61)},
+                {min = 1650, max = 1699, mob = "Venomous Assailant", id = "VenomCrewQuest", index = 2, position = CFrame.new(4731.27, 1090.17, 1078.17)},
+                {min = 1700, max = 1724, mob = "Marine Commodore", id = "MarineTreeIsland", index = 1, position = CFrame.new(2286.00, 73.13, -7159.80)},
+                {min = 1725, max = 1774, mob = "Marine Rear Admiral", id = "MarineTreeIsland", index = 2, position = CFrame.new(3656.77, 160.52, -7001.59)},
+                {min = 1775, max = 1824, mob = "Fishman Raider", id = "DeepForestIsland3", index = 1, position = CFrame.new(-10407.52, 331.76, -8368.51)},
+                {min = 1825, max = 1849, mob = "Forest Pirate", id = "DeepForestIsland", index = 1, position = CFrame.new(-13274.47, 332.37, -7769.58)},
+                {min = 1850, max = 1899, mob = "Mythological Pirate", id = "DeepForestIsland", index = 2, position = CFrame.new(-13680.60, 501.08, -6991.18)},
+                {min = 1900, max = 1924, mob = "Jungle Pirate", id = "DeepForestIsland2", index = 1, position = CFrame.new(-12256.16, 331.73, -10485.83)},
+                {min = 1925, max = 1974, mob = "Musketeer Pirate", id = "DeepForestIsland2", index = 2, position = CFrame.new(-13457.90, 391.54, -9859.17)},
+                {min = 1975, max = 1999, mob = "Reborn Skeleton", id = "HauntedQuest1", index = 1, position = CFrame.new(-8763.72, 165.72, 6159.86)},
+                {min = 2000, max = 2024, mob = "Living Zombie", id = "HauntedQuest1", index = 2, position = CFrame.new(-10144.13, 138.62, 5838.08)},
+                {min = 2025, max = 2049, mob = "Demonic Soul", id = "HauntedQuest2", index = 1, position = CFrame.new(-9505.87, 172.10, 6158.99)},
+                {min = 2050, max = 2074, mob = "Posessed Mummy", id = "HauntedQuest2", index = 2, position = CFrame.new(-9582.02, 6.25, 6205.47)},
+                {min = 2075, max = 2099, mob = "Peanut Scout", id = "NutsIslandQuest", index = 1, position = CFrame.new(-2143.24, 47.72, -10029.99)},
+                {min = 2100, max = 2124, mob = "Peanut President", id = "NutsIslandQuest", index = 2, position = CFrame.new(-1859.35, 38.10, -10422.42)},
+                {min = 2125, max = 2149, mob = "Ice Cream Chef", id = "IceCreamIslandQuest", index = 1, position = CFrame.new(-872.24, 65.81, -10919.95)},
+                {min = 2150, max = 2199, mob = "Ice Cream Commander", id = "IceCreamIslandQuest", index = 2, position = CFrame.new(-558.06, 112.04, -11290.77)},
+                {min = 2200, max = 2224, mob = "Cookie Crafter", id = "CakeQuest1", index = 1, position = CFrame.new(-2374.13, 37.79, -12125.30)},
+                {min = 2225, max = 2249, mob = "Cake Guard", id = "CakeQuest1", index = 2, position = CFrame.new(-1598.30, 43.77, -12244.58)},
+                {min = 2250, max = 2274, mob = "Baking Staff", id = "CakeQuest2", index = 1, position = CFrame.new(-1887.80, 77.61, -12998.35)},
+                {min = 2275, max = 2299, mob = "Head Baker", id = "CakeQuest2", index = 2, position = CFrame.new(-2216.18, 82.88, -12869.29)},
+                {min = 2300, max = 2324, mob = "Cocoa Warrior", id = "ChocQuest1", index = 1, position = CFrame.new(-21.55, 80.57, -12352.38)},
+                {min = 2325, max = 2349, mob = "Chocolate Bar Battler", id = "ChocQuest1", index = 2, position = CFrame.new(582.59, 77.18, -12463.16)},
+                {min = 2350, max = 2374, mob = "Sweet Thief", id = "ChocQuest2", index = 1, position = CFrame.new(165.18, 76.05, -12600.83)},
+                {min = 2375, max = 2399, mob = "Candy Rebel", id = "ChocQuest2", index = 2, position = CFrame.new(134.86, 77.24, -12876.54)},
+                {min = 2400, max = 2449, mob = "Candy Pirate", id = "CandyQuest1", index = 1, position = CFrame.new(-1310.50, 26.01, -14562.40)},
+                {min = 2450, max = 2474, mob = "Isle Outlaw", id = "TikiQuest1", index = 1, position = CFrame.new(-16303.14, 188.16, -268.92)},
+                {min = 2475, max = 2524, mob = "Island Boy", id = "TikiQuest1", index = 2, position = CFrame.new(-16303.14, 188.16, -268.92)},
+                {min = 2525, max = 2549, mob = "Isle Champion", id = "TikiQuest2", index = 2, position = CFrame.new(-16748.46, 94.38, 1129.71)},
+                {min = 2550, max = 2599, mob = "Serpent Hunter", id = "TikiQuest3", index = 1, position = CFrame.new(-16959.27, 110.61, 1669.60)},
+                {min = 2600, max = 2624, mob = "Reef Bandit", id = "SubmergedQuest1", index = 1, position = CFrame.new(11106, -2058, 9154)},
+                {min = 2625, max = 2649, mob = "Coral Pirate", id = "SubmergedQuest1", index = 2, position = CFrame.new(10655, -2018, 9254)},
+                {min = 2650, max = 2674, mob = "Sea Chanter", id = "SubmergedQuest2", index = 1, position = CFrame.new(10699, -1988, 9995)},
+                {min = 2675, max = 2699, mob = "Ocean Prophet", id = "SubmergedQuest2", index = 2, position = CFrame.new(11110, -1950, 10128)},
+                {min = 2700, max = math.huge, mob = "Grand Devotee", id = "SubmergedQuest3", index = 2, position = CFrame.new(9577, -1928, 9936)},
+            },
+        }
+
+        local function level()
+            local data = player:FindFirstChild("Data")
+            local value = data and data:FindFirstChild("Level")
+            return value and value.Value or 1
+        end
+
+        local function currentQuest()
+            local currentLevel = level()
+            for _, quest in ipairs(quests[sea]) do
+                if currentLevel >= quest.min and currentLevel <= quest.max then
+                    return quest
+                end
+            end
+        end
+
+        local questMissingSince
+        local lastQuestAttempt = -math.huge
+        local function startQuest(quest)
+            -- NOTE: this build moved the quest tracker out of Main.Quest, so we just
+            -- (re)send StartQuest on a throttle; the server ignores duplicates.
+            local now = os.clock()
+            if now - lastQuestAttempt < 5 then return end
+            lastQuestAttempt = now
+            pcall(function()
+                comm:InvokeServer("StartQuest", quest.id, quest.index)
+            end)
+        end
+
+        local function findMob(name)
+            local root = characterRoot()
+            if not root then return end
+            local closest, target, prefix = math.huge, nil, name .. " ["
+            for _, mob in ipairs(enemies:GetChildren()) do
+                if mob.Name == name or mob.Name:sub(1, #prefix) == prefix then
+                    local humanoid = mob:FindFirstChildOfClass("Humanoid")
+                    local part = mob:FindFirstChild("HumanoidRootPart")
+                    if humanoid and part and humanoid.Health > 0 then
+                        local distance = (part.Position - root.Position).Magnitude
+                        if distance < closest then
+                            closest, target = distance, mob
+                        end
+                    end
+                end
+            end
+            return target
+        end
+
+        local function moveTo(quest, mob)
+            local root = characterRoot()
+            if not root then return end
+            local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+
+            while running and root.Parent and characterRoot() == root and currentQuest() == quest do
+                if not mob then mob = findMob(quest.mob) end
+                local targetRoot = mob and mob:FindFirstChild("HumanoidRootPart")
+                local targetHumanoid = mob and mob:FindFirstChildOfClass("Humanoid")
+                if mob and (not targetRoot or not targetHumanoid or targetHumanoid.Health <= 0) then break end
+
+                local goal = (targetRoot and targetRoot.Position or quest.position.Position) + offset
+                local distance = (goal - root.Position).Magnitude
+
+                if humanoid then
+                    pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.Physics) end)
+                end
+
+                if distance > 8 then
+                    -- traveling: short constant-speed segments (no rubber-band on long trips)
+                    local travelSpeed = 250
+                    while running and characterRoot() == root and currentQuest() == quest do
+                        local rr = mob and mob:FindFirstChild("HumanoidRootPart")
+                        local g = (rr and rr.Position or quest.position.Position) + offset
+                        local dir = g - root.Position
+                        local d = dir.Magnitude
+                        if d <= 8 then break end
+                        if not mob and findMob(quest.mob) then break end
+                        if mob and (not mob.Parent or targetHumanoid.Health <= 0) then break end
+
+                        local step = math.min(d, 120)
+                        local nextPos = root.Position + dir.Unit * step
+                        local duration = math.max(step / travelSpeed, 0.05)
+                        local tween = tweens:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
+                            CFrame = CFrame.new(nextPos)
+                        })
+                        local done = false
+                        local connection = tween.Completed:Connect(function() done = true end)
+                        tween:Play()
+
+                        repeat
+                            root.AssemblyLinearVelocity = Vector3.zero
+                            root.AssemblyAngularVelocity = Vector3.zero
+                            task.wait(0.1)
+                            if mob then attack(mob) end
+                        until done or not running or characterRoot() ~= root or currentQuest() ~= quest
+                            or (mob and (not mob.Parent or targetHumanoid.Health <= 0))
+
+                        if not done then tween:Cancel() end
+                        connection:Disconnect()
+                        if not running or characterRoot() ~= root then break end
+                    end
+                else
+                    -- in range: hold smoothly on the mob (no tween -> no jitter) and attack
+                    local attackAcc = 0
+                    while running and characterRoot() == root and currentQuest() == quest do
+                        local rr = mob and mob:FindFirstChild("HumanoidRootPart")
+                        local th = mob and mob:FindFirstChildOfClass("Humanoid")
+                        if not mob and findMob(quest.mob) then break end
+                        if mob and (not rr or not th or th.Health <= 0) then break end
+                        local g = (rr and rr.Position or quest.position.Position) + offset
+                        if (g - root.Position).Magnitude > 8 then break end
+                        if rr then
+                            local flat = Vector3.new(rr.Position.X, g.Y, rr.Position.Z)
+                            if (flat - g).Magnitude > 0.1 then
+                                root.CFrame = CFrame.lookAt(g, flat)
+                            else
+                                root.CFrame = CFrame.new(g)
+                            end
+                        else
+                            root.CFrame = CFrame.new(g)
+                        end
+                        root.AssemblyLinearVelocity = Vector3.zero
+                        root.AssemblyAngularVelocity = Vector3.zero
+                        attackAcc = attackAcc + 0.016
+                        if attackAcc >= 0.1 then
+                            if mob then attack(mob) end
+                            attackAcc = 0
+                        end
+                        task.wait()
+                    end
+                end
+
+                if not running or characterRoot() ~= root then break end
+            end
+        end
+
+        local lastAccept, lastQuestKey, uiUnreliable = -math.huge, nil, false
+        local function questState()
+            local ok, frame = pcall(function() return player.PlayerGui.Main.Quest end)
+            if not ok or not frame then return nil end
+            local title
+            pcall(function() title = frame.Container.QuestTitle.Title.Text end)
+            return {visible = frame.Visible, title = title}
+        end
+
+        -- true only when the quest is really gone or finished (never while progress is still < total)
+        local badSince
+        local function questNeeded(quest, since)
+            local st = questState()
+            if not st or uiUnreliable then return since > 40 end
+            local bad = false
+            if not st.visible then
+                bad = true
+            else
+                local done, total = tostring(st.title or ""):match("(%d+)%s*/%s*(%d+)")
+                if done and total then
+                    if tonumber(done) >= tonumber(total) then
+                        bad = true
+                    else
+                        badSince = nil
+                        return false
+                    end
+                end
+            end
+            if bad then
+                badSince = badSince or os.clock()
+                return since > 4 and (os.clock() - badSince) > 2
+            end
+            badSince = nil
+            return since > 180
+        end
+
+        local function npcPosition()
+                    if type(QuestNeta) ~= "function" then return end
+                    local ok, data = pcall(QuestNeta)
+                    local cf = ok and type(data) == "table" and data[6]
+                    if typeof(cf) == "CFrame" then return cf.Position end
+                end
+
+                local function travelTo(goal, quest)
+                    local root = characterRoot()
+                    if not root then return end
+                    while running and characterRoot() == root and currentQuest() == quest do
+                        local dir = goal - root.Position
+                        local d = dir.Magnitude
+                        if d <= 6 then break end
+                        local step = math.min(d, 120)
+                        local tween = tweens:Create(root, TweenInfo.new(math.max(step / 250, 0.05), Enum.EasingStyle.Linear), {
+                            CFrame = CFrame.new(root.Position + dir.Unit * step)
+                        })
+                        local done = false
+                        local connection = tween.Completed:Connect(function() done = true end)
+                        tween:Play()
+                        repeat
+                            root.AssemblyLinearVelocity = Vector3.zero
+                            root.AssemblyAngularVelocity = Vector3.zero
+                            task.wait(0.05)
+                        until done or not running or characterRoot() ~= root or currentQuest() ~= quest
+                        if not done then tween:Cancel() end
+                        connection:Disconnect()
+                    end
+                end
+
+        local function acceptAtNpc(quest)
+            local key = quest.id .. ":" .. quest.index
+            local since = os.clock() - lastAccept
+            if key ~= lastQuestKey then
+                lastQuestKey = key
+                lastAccept = -math.huge
+                since = math.huge
+                badSince = nil
+            elseif not questNeeded(quest, since) then
+                return
+            end
+            local npc = npcPosition()
+            if npc then travelTo(npc + Vector3.new(0, 3, 0), quest) end
+            if not running or currentQuest() ~= quest then return end
+            lastAccept = os.clock()
+            pcall(function() comm:InvokeServer("StartQuest", quest.id, quest.index) end)
+            task.wait(0.6)
+            local st = questState()
+            if st and not st.visible then
+                uiUnreliable = true
+                warn("[ib fremmium] axonic: quest UI did not show after StartQuest, using timed re-accept (every 40s)")
+            end
+        end
+
+        local noclip = runService.Stepped:Connect(function()
+            if not running or not player.Character then return end
+            for _, part in ipairs(player.Character:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = false end
+            end
+        end)
+
+        task.spawn(function()
+            while running do
+                task.wait(0.15)
+                local root = characterRoot()
+                local quest = currentQuest()
+                if root and quest then
+                    equipMelee()
+                    acceptAtNpc(quest)
+                    local mob = findMob(quest.mob)
+                    if mob then
+                        moveTo(quest, mob)
+                    else
+                        moveTo(quest)
+                    end
+                end
+            end
+        end)
+
+        env.AxonicRawBloxFruitsStop = function()
+            running = false
+            noclip:Disconnect()
+        end
+
+        warn("[Axonic] Auto Farm Level started in " .. sea .. ".")
     end
-end)
+
+    local axonicOn = false
+    task.spawn(function()
+        while task.wait(0.25) do
+            local want = (_G.Level and _G.StartFarm) and true or false
+            if want and not axonicOn then
+                axonicOn = true
+                task.spawn(function()
+                    local ok, err = pcall(AxonicStart)
+                    if not ok then warn("[ib fremmium] axonic start failed: " .. tostring(err)) end
+                end)
+            elseif not want and axonicOn then
+                axonicOn = false
+                if type(AxonicEnv.AxonicRawBloxFruitsStop) == "function" then
+                    pcall(AxonicEnv.AxonicRawBloxFruitsStop)
+                end
+            end
+        end
+    end)
 end, 3730)
 
 
