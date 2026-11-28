@@ -1,8 +1,6 @@
 -- [ib fremmium: fixed] -------------------------------------------------
 -- Wait for the game before touching anything
-warn("[ib fremmium] Script starting, game.Loaded:", game:IsLoaded())
 if not game:IsLoaded() then game.Loaded:Wait() end
-warn("[ib fremmium] Game loaded, continuing...")
 
 -- Runs one step of the script in protected mode. If a step fails (for example
 -- because the game changed something), it is reported and the rest of the
@@ -664,8 +662,8 @@ end, 607)
 
 IB_SAFE(function() _G.BringRange = _G.BringRange or 235
 end, 609)
-IB_SAFE(function() _G.MaxBringMobs = _G.MaxBringMobs or 2
-end, 610) -- LIMITE DE MOBS (reduced to prevent swarm)
+IB_SAFE(function() _G.MaxBringMobs = _G.MaxBringMobs or 3
+end, 610) -- LIMITE DE MOBS
 
 IB_SAFE(function() _G.FarmPriorityElf = _G.FarmPriorityElf or false
 end, 612)
@@ -740,7 +738,7 @@ end
 
 
 IB_SAFE(function() BringEnemy = function()
-    if not FarmAtivo() then return end
+    if not FarmAtivo() or not _B then return end
 
     local plr = game.Players.LocalPlayer  
     local char = plr.Character  
@@ -1259,17 +1257,12 @@ local e = plr.Character;
 if not e or not e:FindFirstChild("HumanoidRootPart") then
 return;
 end;
+
 local HRP = e.HumanoidRootPart;  
 
--- Remove BodyClip/BodyVelocity that blocks teleport
-for _, v in pairs(HRP:GetChildren()) do
-    if v:IsA("BodyVelocity") or v:IsA("BodyPosition") or v:IsA("BodyGyro") then
-        v:Destroy()
-    end
-end
 
 shouldTween = true  
-getgenv().OnFarm = false
+getgenv().OnFarm = false  
 
 
 if HRP.Anchored then  
@@ -2258,8 +2251,7 @@ elseif I == 1650 or I <= 1699 then
 				task.wait(2)
 				local args = {"TravelToSubmergedIsland"}
 				game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RF/SubmarineWorkerSpeak"):InvokeServer(unpack(args))
-				-- Wait for teleport to Submerged Island
-				repeat task.wait() until (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10000
+				return
 			end
 
 			Mon = "Coral Pirate"
@@ -2274,7 +2266,7 @@ elseif I == 1650 or I <= 1699 then
 				task.wait(2)
 				local args = {"TravelToSubmergedIsland"}
 				game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RF/SubmarineWorkerSpeak"):InvokeServer(unpack(args))
-				repeat task.wait() until (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10000
+				return
 			end
 
 			Mon = "Sea Chanter"
@@ -2289,7 +2281,7 @@ elseif I == 1650 or I <= 1699 then
 				task.wait(2)
 				local args = {"TravelToSubmergedIsland"}
 				game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RF/SubmarineWorkerSpeak"):InvokeServer(unpack(args))
-				repeat task.wait() until (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10000
+				return
 			end
 
 			Mon = "Ocean Prophet"
@@ -2304,7 +2296,7 @@ elseif I == 1650 or I <= 1699 then
 				task.wait(2)
 				local args = {"TravelToSubmergedIsland"}
 				game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RF/SubmarineWorkerSpeak"):InvokeServer(unpack(args))
-				repeat task.wait() until (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10000
+				return
 			end
 
 			Mon = "High Disciple"
@@ -2319,7 +2311,7 @@ elseif I == 1650 or I <= 1699 then
 				task.wait(2)
 				local args = {"TravelToSubmergedIsland"}
 				game:GetService("ReplicatedStorage").Modules.Net:FindFirstChild("RF/SubmarineWorkerSpeak"):InvokeServer(unpack(args))
-				repeat task.wait() until (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude <= 10000
+				return
 			end
 
 			Mon = "Grand Devotee"
@@ -2866,13 +2858,10 @@ IB_SAFE(function() for attempt = 1, 4 do
     task.wait(2)
 end
 end, 2690)
-warn("[ib fremmium] GUI library load attempt completed, bearlib:", bearlib and "loaded" or "nil")
-IB_SAFE(function() 
-    warn("[ib fremmium] GUI library check, bearlib:", bearlib and "loaded" or "nil")
-    if not bearlib then
-        warn("[ib fremmium] Could not load the GUI library. Check your internet / executor supports HttpGet + loadstring, then re-execute.")
-        -- Don't set IB_ABORT = true, allow script to continue without GUI
-    end
+IB_SAFE(function() if not bearlib then
+    IB_ABORT = true
+    warn("[ib fremmium] Could not load the GUI library. Check your internet / executor supports HttpGet + loadstring, then re-execute.")
+end
 end, 2701)
 
 -- Adapter: keeps every old NewZyn-style call working on top of RedzLib V5
@@ -3596,19 +3585,19 @@ IB_SAFE(function() spawn(function()
 end)
 end, 3246)
 
-IB_SAFE(function() _G.SelectedFarmMode = _G.SelectedFarmMode or "Level"
+IB_SAFE(function() _G.SelectedFarmMode = "Level"
 end, 3260)
-IB_SAFE(function() _G.StartFarm = _G.StartFarm or false
+IB_SAFE(function() _G.StartFarm = false
 end, 3261)
-IB_SAFE(function() _G.Level = _G.Level or false
+IB_SAFE(function() _G.Level = false
 end, 3262)
-IB_SAFE(function() _G.AutoFarm_Bone = _G.AutoFarm_Bone or false
+IB_SAFE(function() _G.AutoFarm_Bone = false
 end, 3263)
-IB_SAFE(function() _G.AutoFarm_Cake = _G.AutoFarm_Cake or false
+IB_SAFE(function() _G.AutoFarm_Cake = false
 end, 3264)
-IB_SAFE(function() _G.AutoTyrant = _G.AutoTyrant or false
+IB_SAFE(function() _G.AutoTyrant = false
 end, 3265) -- Adicionado
-IB_SAFE(function() _G.AcceptQuest = _G.AcceptQuest or false
+IB_SAFE(function() _G.AcceptQuest = false
 end, 3266)
 
 
@@ -3617,64 +3606,6 @@ local CurrentMobLevelSystem = nil
 
 
 local TELEPORT_DISTANCE_THRESHOLD = 15 
-local TP_MAX_DISTANCE = 200 -- _tp only works within 200 studs
-local TP_STEP_DISTANCE = 190 -- slightly less than 200 for safety
-
-
-local function TeleportLongDistance(hrp, targetCFrame)
-    if not hrp or not targetCFrame then return end
-    
-    local startPos = hrp.Position
-    local targetPos = targetCFrame.Position
-    local totalDist = (targetPos - startPos).Magnitude
-    
-    if totalDist <= TP_MAX_DISTANCE then
-        warn("[TeleportLongDistance] Short distance, using _tp:", totalDist)
-        _tp(targetCFrame)
-        return
-    end
-    
-    warn("[TeleportLongDistance] Long distance teleport:", totalDist, "studs, steps:", math.ceil(totalDist / TP_STEP_DISTANCE))
-    -- Chain 200-stud tweens
-    local direction = (targetPos - startPos).Unit
-    local currentPos = startPos
-    local steps = math.ceil(totalDist / TP_STEP_DISTANCE)
-    
-    for i = 1, steps do
-        if not _G.StartFarm or not _G.Level then return end
-        
-        local stepDist = math.min(TP_STEP_DISTANCE, totalDist - (i - 1) * TP_STEP_DISTANCE)
-        currentPos = startPos + direction * (i * TP_STEP_DISTANCE)
-        
-        -- Don't overshoot
-        if i == steps then
-            currentPos = targetPos
-        end
-        
-        local stepCFrame = CFrame.new(currentPos, currentPos + direction)
-        
-        warn("[TeleportLongDistance] Step", i, "/", steps, "to", currentPos)
-        -- Tween C to this step
-        _tp(stepCFrame)
-        
-        -- Wait for player to reach this step (or close enough)
-        local timeout = 0
-        while task.wait(0.1) do
-            if not _G.StartFarm or not _G.Level then return end
-            timeout = timeout + 0.1
-            local distToStep = (hrp.Position - currentPos).Magnitude
-            if distToStep <= 25 then
-                warn("[TeleportLongDistance] Step", i, "reached, dist:", distToStep)
-                break -- Reached this step
-            end
-            if timeout > 10 then
-                warn("[TeleportLongDistance] Step", i, "timeout, dist:", distToStep)
-                break -- Timeout, continue anyway
-            end
-        end
-    end
-    warn("[TeleportLongDistance] Complete")
-end
 
 
 local function TeleportConditional(hrp, targetCFrame, threshold)
@@ -3682,12 +3613,7 @@ local function TeleportConditional(hrp, targetCFrame, threshold)
     
     local dist = (targetCFrame.Position - hrp.Position).Magnitude  
     if dist > threshold then  
-        if dist <= TP_MAX_DISTANCE then
-            _tp(targetCFrame)
-        else
-            -- Long distance: chain 200-stud tweens
-            TeleportLongDistance(hrp, targetCFrame)
-        end
+        _tp(targetCFrame)  
     end
 end
 
@@ -4133,24 +4059,12 @@ local function GetNearestMob(TargetName)
     local Root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
     if not Root then return nil end
     local Closest, Dist = nil, math.huge    
-    
-    -- Search workspace.Enemies first
     for _, Mob in pairs(workspace.Enemies:GetChildren()) do    
         if G.Alive(Mob) and Mob.Name == TargetName and Mob:FindFirstChild("HumanoidRootPart") then    
             local d = (Mob.HumanoidRootPart.Position - Root.Position).Magnitude    
             if d < Dist then Dist = d Closest = Mob end    
         end    
     end  
-    
-    -- Also search ReplicatedStorage for mobs that haven't spawned yet
-    local replicated = game:GetService("ReplicatedStorage")
-    for _, Mob in pairs(replicated:GetChildren()) do
-        if G.Alive(Mob) and Mob.Name == TargetName and Mob:FindFirstChild("HumanoidRootPart") then
-            local d = (Mob.HumanoidRootPart.Position - Root.Position).Magnitude
-            if d < Dist then Dist = d Closest = Mob end
-        end
-    end
-    
     return Closest
 end
 
@@ -4167,11 +4081,9 @@ local function GetQuestInfo()
         local safe = hudGui and hudGui:FindFirstChild("CoreSafeArea")
         questUI = safe and safe:FindFirstChild("QuestWindow")
     end
-    local isNewUI = true
     if not questUI then
         local main = pg:FindFirstChild("Main")
         questUI = main and main:FindFirstChild("Quest")
-        isNewUI = false
     end
     if not questUI then return nil, false end
     local titleLabel = questUI:FindFirstChild("Title_1")
@@ -4184,96 +4096,46 @@ local function GetQuestInfo()
         local t = questTitle and questTitle:FindFirstChild("Title")
         if t then title = t.Text end
     end
-    -- For old UI, Visible might be false even when quest is active
-    local visible = questUI.Visible
-    if not isNewUI and title ~= "" then
-        visible = true -- Old UI quest is active if it has a title
-    end
-    return title, visible
+    return title, questUI.Visible
 end
 
-warn("[AutoFarm] About to create auto farm IB_SAFE")
-
--- Original auto farm IB_SAFE starts here
-IB_SAFE(function()
-    warn("[AutoFarm] Original spawn function created")
-    spawn(function()
-        warn("[AutoFarm] Original spawn thread started")
-        while task.wait() do
-            if _G.Level and _G.StartFarm then
-                warn("[AutoFarm] Loop running, _G.Level:", _G.Level, "_G.StartFarm:", _G.StartFarm)
-            local ok, err = pcall(function()
+IB_SAFE(function() spawn(function()
+    while task.wait() do
+        if _G.Level and _G.StartFarm then
+            pcall(function()
                 local plr = game.Players.LocalPlayer  
                 local Root = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")  
-                if not Root then 
-                    warn("[AutoFarm] No Root")
-                    return 
-                end  
-                warn("[AutoFarm] Player pos:", Root.Position)
-                
-                -- Use GetQuestInfo which handles both old and new Quest UI paths
-                local QuestTitle, QuestVisible = GetQuestInfo()
-                warn("[AutoFarm] QuestTitle:", QuestTitle, "QuestVisible:", QuestVisible)
+                if not Root then return end  
+                local QuestTitle = plr.PlayerGui.Main.Quest.Container.QuestTitle.Title.Text      
                 local Q = QuestNeta()  
-                warn("[AutoFarm] Q[1]:", Q[1], "Q[6] (PosQ):", Q[6] and Q[6].Position or "nil", "Q[4] (PosM):", Q[4] and Q[4].Position or "nil")
-                
-                -- Check if we have the wrong quest (QuestTitle might be nil if no quest UI)
-                if QuestTitle and QuestTitle ~= "" and not string.find(QuestTitle, Q[1]) then 
-                    print("[AutoFarm] Wrong quest, abandoning")
-                    game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("AbandonQuest") 
-                end
-                
-                if not QuestVisible then      
-                    -- Q[6] = PosQ (quest NPC position)
+                if not string.find(QuestTitle, Q[5]) then game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("AbandonQuest") end      
+                if not plr.PlayerGui.Main.Quest.Visible then      
                     TeleportConditional(Root, Q[6], TELEPORT_DISTANCE_THRESHOLD)      
                     if (Root.Position - Q[6].Position).Magnitude <= 50 then      
                         task.wait(1.9)  
                         game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("StartQuest", Q[3], Q[2])
                         task.wait(0.5)
                         pcall(function()
-                            local pg = plr.PlayerGui
-                            local questUI
-                            local hud = pg:FindFirstChild("HUDRoot")
-                            if hud then
-                                local hudRoot = hud:FindFirstChild("Root")
-                                local hudGui = hudRoot and hudRoot:FindFirstChild("HUD")
-                                local safe = hudGui and hudGui:FindFirstChild("CoreSafeArea")
-                                questUI = safe and safe:FindFirstChild("QuestWindow")
-                            end
-                            if not questUI then
-                                local main = pg:FindFirstChild("Main")
-                                questUI = main and main:FindFirstChild("Quest")
-                            end
+                            local questUI = plr.PlayerGui.Main.Quest
                             if questUI and questUI.Visible then
                                 questUI.Visible = false
                             end
                         end)
-end      
-                return      
-            end      
-            local Nearest = GetNearestMob(Q[1])  
-            if CurrentMob and G.Alive(CurrentMob) and CurrentMob.Parent then      
-                G.Kill(CurrentMob, true)      
-                return      
-            else CurrentMob = nil end      
-            -- Q[4] = PosM (mob farm position)
-            if not Nearest then 
-                -- Set PosMon to farm position so BringEnemy brings mobs there
-                PosMon = Q[4].Position
-                _B = true
-                BringEnemy()
-                TeleportConditional(Root, Q[4], TELEPORT_DISTANCE_THRESHOLD) 
-                return 
-            end
-            CurrentMob = Nearest
-            if CurrentMob and CurrentMob:FindFirstChild("HumanoidRootPart") then _tp(CurrentMob.HumanoidRootPart.CFrame) end
-            repeat task.wait() G.Kill(CurrentMob, true) until not _G.StartFarm or not _G.Level or not CurrentMob.Parent or CurrentMob.Humanoid.Health <= 0      
-            CurrentMob = nil      
-        end)
-            if not ok then
-                warn("[AutoFarm] ERROR:", err)
-            end
-        end
+                    end      
+                    return      
+                end      
+                local Nearest = GetNearestMob(Q[1])  
+                if CurrentMob and G.Alive(CurrentMob) and CurrentMob.Parent then      
+                    G.Kill(CurrentMob, true)      
+                    return      
+                else CurrentMob = nil end      
+                if not Nearest then TeleportConditional(Root, Q[4], TELEPORT_DISTANCE_THRESHOLD) return end
+                CurrentMob = Nearest
+                if CurrentMob and CurrentMob:FindFirstChild("HumanoidRootPart") then _tp(CurrentMob.HumanoidRootPart.CFrame) end
+                repeat task.wait() G.Kill(CurrentMob, true) until not _G.StartFarm or not _G.Level or not CurrentMob.Parent or CurrentMob.Humanoid.Health <= 0      
+                CurrentMob = nil      
+            end)  
+        end  
     end
 end)
 end, 3730)
