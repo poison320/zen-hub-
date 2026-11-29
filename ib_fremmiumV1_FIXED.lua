@@ -1118,25 +1118,108 @@ IB_SAFE(function() GetWP = function(I)
 		return false;
 	end;
 end, 1022)
+-- [ib fremmium: instant soru v2] use Soru while it is on cooldown
+-- why the old one stopped working: it patched the cooldown table once, inside the toggle callback. it never re-found Soru after you
+-- respawned (the Soru script is a new copy each life), never stopped when switched off (it captured the toggle value), only touched the
+-- first table upvalue, and errored if Soru was missing from the character. this version keeps one loop alive, re-finds the Soru script
+-- every life, and zeroes every LastUse field it finds. If the game ever renames the field, it prints the table keys it saw in F9.
+IB_SAFE(function()
+    local soruGen = 0
+    local getups = getupvalues or (debug and debug.getupvalues)
+
+    local function scan(scr)
+        local found = {}
+        local seen = {}
+        local info = {}
+        if not (getgc and getups) then return found, info end
+        for _, f in ipairs(getgc()) do
+            if typeof(f) == "function" then
+                local okE, env = pcall(getfenv, f)
+                if okE and type(env) == "table" then
+                    local okS, fs = pcall(function() return env.script end)
+                    if okS and fs == scr then
+                        local okU, ups = pcall(getups, f)
+                        if okU and type(ups) == "table" then
+                            for _, up in pairs(ups) do
+                                if type(up) == "table" and not seen[up] then
+                                    seen[up] = true
+                                    local keys = {}
+                                    pcall(function()
+                                        for k, v in pairs(up) do
+                                            if type(k) == "string" then
+                                                info[#info + 1] = k
+                                                if k:lower():find("lastuse") and type(v) == "number" then
+                                                    keys[#keys + 1] = k
+                                                end
+                                            end
+                                        end
+                                    end)
+                                    if #keys > 0 then found[#found + 1] = { t = up, keys = keys } end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        return found, info
+    end
+
+    local function run(gen)
+        local scr, tabs, lastScan, reported = nil, nil, 0, false
+        while gen == soruGen and _G.InfSoru do
+            local char = plr.Character
+            local s = char and char:FindFirstChild("Soru")
+            if not s then
+                scr, tabs = nil, nil
+                task.wait(0.5)
+            else
+                if s ~= scr or (tabs and #tabs == 0 and tick() - lastScan > 4) then
+                    scr = s
+                    lastScan = tick()
+                    local info
+                    tabs, info = scan(s)
+                    if not reported then
+                        reported = true
+                        if #tabs > 0 then
+                            warn("[ib fremmium] instant soru: patching " .. #tabs .. " cooldown table(s)")
+                        else
+                            warn("[ib fremmium] instant soru: no LastUse field found. keys seen in the Soru script: " .. table.concat(info, ", "))
+                        end
+                    end
+                end
+                for _, e in ipairs(tabs or {}) do
+                    pcall(function()
+                        for _, k in ipairs(e.keys) do e.t[k] = 0 end
+                    end)
+                end
+                task.wait(0.05)
+            end
+        end
+    end
+
+    -- start (or restart) the single soru loop; it stops by itself when _G.InfSoru goes false
+    IB_InfSoru = function()
+        soruGen = soruGen + 1
+        local g = soruGen
+        task.spawn(run, g)
+    end
+
+    -- toggle saved ON from last session: make sure the loop is running even if the menu doesn't fire the callback at load
+    task.spawn(function()
+        task.wait(4)
+        if _G.InfSoru == nil and GetSetting("InfSoru_Save", false) then
+            _G.InfSoru = true
+            IB_InfSoru()
+        end
+    end)
+end, 1033)
 IB_SAFE(function() getInfinity_Ability = function(I, e)
 		if not Root then
 			return;
 		end;
-		if I == "Soru" and e then
-			for I, K in next, getgc() do
-				if plr.Character.Soru then
-					if typeof(K) == "function" and (getfenv(K)).script == plr.Character.Soru then
-						for I, K in next, getupvalues(K) do
-							if typeof(K) == "table" then
-								repeat
-									wait(Sec);
-									K.LastUse = 0;
-								until not e or plr.Character.Humanoid.Health <= 0;
-							end;
-						end;
-					end;
-				end;
-			end;
+		if I == "Soru" then
+			IB_InfSoru()
 		elseif I == "Energy" and e then
 			plr.Character.Energy.Changed:connect(function()
 				if e then
@@ -2507,20 +2590,13 @@ local AttackDelays = {
     ["Super Bear Attack"] = 0.01,
 }
 
+-- task.cancel errors ("cannot cancel thread") on a thread that already finished, e.g. the AutoClick loop exits at once while
+-- AutoClick is off. cancel inside pcall so changing the fast attack mode / toggle can't throw.
 local function StopAllAttacks()
-    if _G.FastAttackLoop1 then
-        task.cancel(_G.FastAttackLoop1)
-        _G.FastAttackLoop1 = nil
-    end
-    
-    if _G.FastAttackLoop2 then
-        task.cancel(_G.FastAttackLoop2)
-        _G.FastAttackLoop2 = nil
-    end
-    
-    if _G.AutoClickLoop then
-        task.cancel(_G.AutoClickLoop)
-        _G.AutoClickLoop = nil
+    for _, k in ipairs({ "FastAttackLoop1", "FastAttackLoop2", "AutoClickLoop" }) do
+        local th = _G[k]
+        if th then pcall(task.cancel, th) end
+        _G[k] = nil
     end
 end
 
@@ -14475,15 +14551,52 @@ IB_SAFE(function() v12:AddToggle({
 })
 end, 12693)
 
--- [ib fremmium: sail farm] drives the "Auto Start farm" toggle (_G.SailBoats)
--- Nothing in the file read that flag, so it only pinned you in place (BodyClip + tween proxy).
+-- [ib fremmium: sail farm v3] drives the sea-event farm ("Auto Start farm" + the event toggles)
+-- v3 fixes (on top of v2):
+--   (1) the farm now runs when "Auto Start farm" OR any event toggle is on. before, every loop required _G.SailBoats, so ticking only
+--       "Auto Attack Sea Beast" / "Pirate GrandBrigade" / sharks etc. did nothing. buying a boat and sailing out still needs "Auto Start farm".
+--   (2) skills fire ONLY on sea beast / leviathan / ship raid / fish boat targets, and ONLY the keys ticked under "Skill Selection"
+--       (the old "nothing ticked -> fire Z/X/C anyway" fallback is gone). terror shark / shark / piranha / crew members get melee M1 only.
+--   (3) never goes under water: the floor is the TOP of WaterBase-Plane + clearance. v2 measured from the plane's centre, which is inside
+--       the plane (80-112 studs thick), so hovering on sharks dipped into the sea.
+--   (4) target position uses the HumanoidRootPart when the target has one (sea beasts), so hover / range / skill aim use the body, not the model origin.
+--   (5) skill range check is now getgenv().SeaSkillRange (default 450); v2 used hover+150 from the model origin and skills never fired when it was far off.
+-- tunables: SeaHover (skill targets, 60) / SeaM1Hover (M1 targets, 12) / SeaWaterClear (M1 floor above water, 14) /
+--           SeaSkillWaterClear (skill floor above water, 45) / SeaM1Range (70) / SeaSkillRange (450) / SeaGunRange (500)
 IB_SAFE(function() task.spawn(function()
     local RunService = game:GetService("RunService")
-    local DEALER = Vector3.new(-16927.451, 9.086, 433.864) -- same dealer spot the other finders use
-    local SAIL_TO = Vector3.new(-10000000, 31, 37016.25)   -- same far-sea point the Mirage/Kitsune finders use
-    local SAIL_Y, HOVER = 31, 90
+    local VIM = game:GetService("VirtualInputManager")
+    local DEALER = Vector3.new(-16927.451, 9.086, 433.864)
+    local SAIL_TO = Vector3.new(-10000000, 31, 37016.25)
+    local SAIL_Y = 31
+    local GEN = (getgenv().SeaGen or 0) + 1
+    getgenv().SeaGen = GEN
+    local function live() return getgenv().SeaGen == GEN end
     local lastBuy, nearSince = 0, nil
     local boatC, boatT, tgtC, tgtT = nil, 0, nil, 0
+    local lastWaterTop = nil
+    if not (getgenv()).SeaHover then (getgenv()).SeaHover = 60 end
+    if not (getgenv()).SeaM1Hover then (getgenv()).SeaM1Hover = 12 end
+    if not (getgenv()).SeaWaterClear then (getgenv()).SeaWaterClear = 14 end
+    if not (getgenv()).SeaSkillWaterClear then (getgenv()).SeaSkillWaterClear = 45 end
+    if not (getgenv()).SeaM1Range then (getgenv()).SeaM1Range = 70 end
+    if not (getgenv()).SeaSkillRange then (getgenv()).SeaSkillRange = 450 end
+
+    -- the farm is on when "Auto Start farm" or any sea-event toggle is on
+    local function farmOn()
+        return _G.SailBoats or _G.SeaBeast1 or _G.Leviathan1 or _G.PGB or _G.FishBoat
+            or _G.TerrorShark or _G.Piranha or _G.Shark or _G.MobCrew or _G.HCM
+    end
+
+    -- Y of the top of the water plane (cached in case the plane streams out for a moment)
+    local function waterTop()
+        local map = workspace:FindFirstChild("Map")
+        local wp = map and map:FindFirstChild("WaterBase-Plane")
+        if wp and wp:IsA("BasePart") then
+            lastWaterTop = wp.Position.Y + wp.Size.Y / 2
+        end
+        return lastWaterTop
+    end
 
     local function myBoat()
         local boats = workspace:FindFirstChild("Boats")
@@ -14504,19 +14617,31 @@ IB_SAFE(function() task.spawn(function()
     end
 
     local function posOf(m)
+        local body = m:FindFirstChild("HumanoidRootPart")
+        if body and body:IsA("BasePart") then return body.Position end
         local ok, cf = pcall(function() return m:GetPivot() end)
         return ok and cf.Position or nil
     end
 
-    -- nearest enabled target, one pass per folder (uses the toggles under "Select what you will farm")
+    -- skills are used ONLY on these (sea beasts + ship raids); everything else gets melee M1
+    local function isSkillTarget(m)
+        if not m then return false end
+        local n = m.Name
+        return n == "PirateGrandBrigade" or n == "PirateBrigade" or n == "FishBoat"
+            or n == "Leviathan" or (n:find("SeaBeast") ~= nil)
+    end
+
     local function findTarget(from)
         local enNames = {}
         if _G.PGB then enNames.PirateGrandBrigade = true enNames.PirateBrigade = true end
         if _G.FishBoat then enNames.FishBoat = true end
         if _G.TerrorShark then enNames.Terrorshark = true end
         if _G.Piranha then enNames.Piranha = true end
+        if _G.Shark then enNames.Shark = true end
+        if _G.MobCrew then enNames["Fish Crew Member"] = true end
+        if _G.HCM then enNames["Haunted Crew Member"] = true end
         local wantBeast, wantLev = _G.SeaBeast1, _G.Leviathan1
-        local best, bestD = nil, 4000
+        local best, bestD = nil, 8000
         local function consider(m)
             if alive(m) then
                 local p = posOf(m)
@@ -14546,7 +14671,6 @@ IB_SAFE(function() task.spawn(function()
         return best
     end
 
-    -- moves the tween proxy (C); the existing follow loop carries you (and the boat you're welded to) with it
     local function moveTo(dest, hSpeed, dt, faceTo)
         local cur = C.Position
         local flat = Vector3.new(dest.X - cur.X, 0, dest.Z - cur.Z)
@@ -14569,8 +14693,171 @@ IB_SAFE(function() task.spawn(function()
         return Vector3.new(dest.X - np.X, 0, dest.Z - np.Z).Magnitude < 3 and math.abs(dest.Y - np.Y) < 3
     end
 
-    RunService.Heartbeat:Connect(function(dt)
-        if not _G.SailBoats then nearSince = nil return end
+    -- skill loop: fires ONLY the keys ticked under "Skill Selection", ONLY at sea beasts / leviathan / ships
+    local SKILL_ORDER = {
+        { "Melee", { "Z", "X", "C" } },
+        { "Sword", { "Z", "X" } },
+        { "Blox Fruit", { "Z", "X", "C", "V", "F" } },
+        { "Gun", { "Z", "X" } },
+    }
+    task.spawn(function()
+        while live() and task.wait(0.1) do
+            if farmOn() and tgtC and alive(tgtC) and isSkillTarget(tgtC) then
+                local okS, errS = pcall(function()
+                    local sel = _G.SelectedSkills
+                    if not sel then return end
+                    local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+                    local tp = posOf(tgtC)
+                    if not (hrp and tp) then return end
+                    local h = plr.Character:FindFirstChildOfClass("Humanoid")
+                    if h and (h.SeatPart or h.Sit) then return end
+                    if (hrp.Position - tp).Magnitude > ((getgenv()).SeaSkillRange or 450) then return end
+                    local heldTool = plr.Character:FindFirstChildOfClass("Tool")
+                    local prevCat = heldTool and heldTool.ToolTip
+                    local firedAny = false
+                    for _, grp in ipairs(SKILL_ORDER) do
+                        if not (farmOn() and tgtC and alive(tgtC)) then break end
+                        local cat, keys = grp[1], grp[2]
+                        local set = sel[cat]
+                        local any = false
+                        if set then
+                            for _, k in ipairs(keys) do
+                                if set[k] then any = true break end
+                            end
+                        end
+                        if any then
+                            firedAny = true
+                            weaponSc(cat)
+                            task.wait(0.15)
+                            for _, k in ipairs(keys) do
+                                if set[k] and alive(tgtC) then
+                                    local p = posOf(tgtC)
+                                    if p then MousePos = p end
+                                    VIM:SendKeyEvent(true, k, false, game)
+                                    VIM:SendKeyEvent(false, k, false, game)
+                                    task.wait(0.12)
+                                end
+                            end
+                        end
+                    end
+                    if firedAny and prevCat and farmOn() and tgtC and alive(tgtC) then
+                        weaponSc(prevCat)
+                    end
+                end)
+                if not okS and not (getgenv()).SeaSkillErrShown then
+                    (getgenv()).SeaSkillErrShown = true
+                    warn("[ib fremmium] sea skill loop error: " .. tostring(errS))
+                end
+            end
+        end
+    end)
+
+    -- M1 loop: melee basic attacks for Piranha / Shark / Terror Shark / Fish Crew / Haunted Crew (no skills)
+    task.spawn(function()
+        local modules = replicated:FindFirstChild("Modules")
+        local Net = modules and modules:FindFirstChild("Net")
+        local RA = Net and Net:FindFirstChild("RE/RegisterAttack")
+        local RH = Net and Net:FindFirstChild("RE/RegisterHit")
+        local VU = game:GetService("VirtualUser")
+        while live() and task.wait(0.12) do
+            if farmOn() and tgtC and alive(tgtC) and not isSkillTarget(tgtC) then
+                pcall(function()
+                    local char = plr.Character
+                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                    local h = char and char:FindFirstChildOfClass("Humanoid")
+                    local tp = posOf(tgtC)
+                    if not (hrp and h and tp) or h.SeatPart or h.Sit then return end
+                    if (hrp.Position - tp).Magnitude > ((getgenv()).SeaM1Range or 70) then return end
+                    local tool = char:FindFirstChildOfClass("Tool")
+                    if not (tool and tool.ToolTip == "Melee") then
+                        weaponSc("Melee")
+                        task.wait(0.15)
+                    end
+                    VU:CaptureController()
+                    VU:ClickButton1(Vector2.new(851, 158))
+                    local part = tgtC:FindFirstChild("Head") or tgtC:FindFirstChild("HumanoidRootPart") or tgtC.PrimaryPart
+                    if part and RA and RH then
+                        RA:FireServer(0)
+                        RH:FireServer(part, { { tgtC, part } })
+                    end
+                end)
+            end
+        end
+    end)
+
+    -- gun M1 on sea beasts / ship raids: fires the game's own ShootGunEvent straight at the target's body part (the same call your
+    -- gun aura and the gun mastery farm use). the gun aura only scans workspace.Enemies, and a plain screen click never reached
+    -- sea beasts (they live in workspace.SeaBeasts), which is why gun M1 did nothing on them. needs a gun in your hand.
+    -- range: getgenv().SeaGunRange (default 500)
+    task.spawn(function()
+        local VIM2 = game:GetService("VirtualInputManager")
+        local function gunEvent()
+            local modules = replicated:FindFirstChild("Modules")
+            local Net = modules and modules:FindFirstChild("Net")
+            return Net and Net:FindFirstChild("RE/ShootGunEvent")
+        end
+        local function hitPart(m)
+            local p = m:FindFirstChild("HumanoidRootPart")
+            if p and p:IsA("BasePart") then return p end
+            if m.PrimaryPart then return m.PrimaryPart end
+            return m:FindFirstChildWhichIsA("BasePart", true)
+        end
+        while live() and task.wait(0.12) do
+            if farmOn() and tgtC and alive(tgtC) and isSkillTarget(tgtC) then
+                pcall(function()
+                    local char = plr.Character
+                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                    local h = char and char:FindFirstChildOfClass("Humanoid")
+                    local tool = char and char:FindFirstChildOfClass("Tool")
+                    local part = hitPart(tgtC)
+                    if not (hrp and h and tool and part) or h.SeatPart or h.Sit then return end
+                    if tool.ToolTip ~= "Gun" then return end
+                    if (hrp.Position - part.Position).Magnitude > ((getgenv()).SeaGunRange or 500) then return end
+                    MousePos = part.Position
+                    local shoot = gunEvent()
+                    if shoot then
+                        shoot:FireServer(part.Position, { part })
+                    else
+                        local cam = workspace.CurrentCamera
+                        local v = cam.ViewportSize
+                        VIM2:SendMouseButtonEvent(v.X / 2, v.Y / 2, 0, true, game, 0)
+                        task.wait(0.03)
+                        VIM2:SendMouseButtonEvent(v.X / 2, v.Y / 2, 0, false, game, 0)
+                    end
+                end)
+            end
+        end
+    end)
+
+    -- auto fast attack: melee / sword / fruit in hand -> fast attack stays ON (restarted if it was stopped).
+    -- the gun aura is never touched here, it only runs if you switch "Auto gun aura" on yourself.
+    -- turn this off with getgenv().SeaAutoFA = false
+    if getgenv().SeaAutoFA == nil then getgenv().SeaAutoFA = true end
+    task.spawn(function()
+        while live() and task.wait(0.2) do
+            if getgenv().SeaAutoFA then
+                pcall(function()
+                    local char = plr.Character
+                    local tool = char and char:FindFirstChildOfClass("Tool")
+                    if not tool or tool.ToolTip == "Gun" then return end
+                    if _G.Settings and not _G.Settings.FastAttack then _G.Settings.FastAttack = true end
+                    local fa = _G.FastAttackLoop1
+                    local faDead = not fa
+                    if fa then
+                        local okc, st = pcall(coroutine.status, fa)
+                        faDead = okc and st == "dead"
+                    end
+                    if StartAttacksWithMode and faDead then
+                        StartAttacksWithMode(_G.Settings.FastAttackMode or "Fast Attack")
+                    end
+                end)
+            end
+        end
+    end)
+
+    if getgenv().SeaHB then pcall(function() getgenv().SeaHB:Disconnect() end) end
+    getgenv().SeaHB = RunService.Heartbeat:Connect(function(dt)
+        if not live() or not farmOn() then nearSince = nil tgtC = nil return end
         pcall(function()
             local char = plr.Character
             local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -14578,6 +14865,42 @@ IB_SAFE(function() task.spawn(function()
             if not (hum and hrp) or hum.Health <= 0 then return end
             local far = (getgenv()).TweenSpeedFar or 300
             local near = (getgenv()).TweenSpeedNear or 900
+
+            -- 0) target first: if an enabled event exists, go kill it, seated or not
+            if not (tgtC and alive(tgtC)) or tick() - tgtT > 0.3 then
+                tgtT = tick()
+                tgtC = findTarget(hrp.Position)
+            end
+            local tp = tgtC and posOf(tgtC)
+            if tp then
+                nearSince = nil
+                if hum.SeatPart or hum.Sit then
+                    hum.Sit = false
+                    hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                end
+                local skillT = isSkillTarget(tgtC)
+                local hov = skillT and ((getgenv()).SeaHover or 60) or ((getgenv()).SeaM1Hover or 12)
+                local dest = tp + Vector3.new(0, hov, 0)
+                -- sea beasts / sharks sit below the surface: never hover lower than the TOP of the water plane + clearance
+                local top = waterTop()
+                if top then
+                    local minY = top + (skillT and ((getgenv()).SeaSkillWaterClear or 45) or ((getgenv()).SeaWaterClear or 14))
+                    if dest.Y < minY then dest = Vector3.new(dest.X, minY, dest.Z) end
+                end
+                moveTo(dest, near, dt, tp)
+                MousePos = tp
+                -- no camera lock: skills are aimed through the MousePos aim hook (silent aim), so your camera stays free.
+                -- getgenv().SeaLockCamera = true brings the old camera lock back.
+                if (getgenv()).SeaLockCamera then
+                    local cam = workspace.CurrentCamera
+                    if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, tp) end
+                end
+                return
+            end
+
+            -- boat / sailing only when "Auto Start farm" itself is on
+            if not _G.SailBoats then nearSince = nil return end
+
             if tick() - boatT > 0.4 or (boatC and not boatC.Parent) then
                 boatT = tick()
                 boatC = myBoat()
@@ -14620,21 +14943,8 @@ IB_SAFE(function() task.spawn(function()
             end
             nearSince = nil
 
-            -- 3) seated: kill the nearest enabled target, otherwise keep sailing out to sea
-            local target = tgtC
-            if not (target and alive(target)) or tick() - tgtT > 0.3 then
-                tgtT = tick()
-                tgtC = findTarget(hrp.Position)
-                target = tgtC
-            end
-            local tp = target and posOf(target)
-            if tp then
-                moveTo(tp + Vector3.new(0, HOVER, 0), near, dt, tp)
-                local cam = workspace.CurrentCamera
-                if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, tp) end
-            else
-                moveTo(Vector3.new(SAIL_TO.X, SAIL_Y, SAIL_TO.Z), far, dt)
-            end
+            -- 3) seated, nothing to kill: keep sailing out to sea
+            moveTo(Vector3.new(SAIL_TO.X, SAIL_Y, SAIL_TO.Z), far, dt)
         end)
     end)
 end)
