@@ -2255,8 +2255,8 @@ IB_SAFE(function() QuestCheck = function()
             NameMon = "Fishman Warrior"
             PosQ = CFrame.new(61122.65234375, 18.497442245483, 1569.3997802734)
             PosM = CFrame.new(60792.9, 24.2, 1361.5)
-            if _G.Level and (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 10000 then
-                replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(61163.8515625, 11.6796875, 1819.7841796875))
+            if _G.Level and (PosQ.Position - (game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and game.Players.LocalPlayer.Character.HumanoidRootPart.Position or Vector3.new())).Magnitude > 3000 then
+                replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(4078.927490234375, -13.781997680664064, -1814.863037109375))
             end
         elseif I >= 400 and I <= 449 then
             Mon = "Fishman Commando"
@@ -2265,8 +2265,8 @@ IB_SAFE(function() QuestCheck = function()
             NameMon = "Fishman Commando"
             PosQ = CFrame.new(61122.65234375, 18.497442245483, 1569.3997802734)
             PosM = CFrame.new(61928.2, 24.6, 1331.1)
-            if _G.Level and (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 10000 then
-                replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(61163.8515625, 11.6796875, 1819.7841796875))
+            if _G.Level and (PosQ.Position - (game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and game.Players.LocalPlayer.Character.HumanoidRootPart.Position or Vector3.new())).Magnitude > 3000 then
+                replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(4078.927490234375, -13.781997680664064, -1814.863037109375))
             end
         elseif I >= 450 and I <= 474 then
             Mon = "God's Guard"
@@ -4966,8 +4966,14 @@ IB_SAFE(function()
 
         local function attack(mob)
             local root = characterRoot()
+            if not root or not mob then return end
             local tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
-            if not root or not mob or not tool or tool.ToolTip == "Gun" then return end
+            -- tool got unequipped / a gun is held: re-equip melee so damage doesn't silently stop
+            if not tool or tool.ToolTip == "Gun" then
+                equipMelee()
+                tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
+                if not tool or tool.ToolTip == "Gun" then return end
+            end
             if not registerAttack or not registerHit then return end
 
             local hits, primary, closest = {}, nil, math.huge
@@ -5186,6 +5192,7 @@ IB_SAFE(function()
                             root.AssemblyLinearVelocity = Vector3.zero
                             root.AssemblyAngularVelocity = Vector3.zero
                             task.wait(0.1)
+                            equipMelee()
                             if mob then attack(mob) end
                         until done or not running or characterRoot() ~= root or currentQuest() ~= quest
                             or (mob and (not mob.Parent or targetHumanoid.Health <= 0))
@@ -5216,6 +5223,7 @@ IB_SAFE(function()
                         end
                         root.AssemblyLinearVelocity = Vector3.zero
                         root.AssemblyAngularVelocity = Vector3.zero
+                        equipMelee()
                         attackAcc = attackAcc + 0.016
                         if attackAcc >= 0.1 then
                             if mob then attack(mob) end
@@ -5327,19 +5335,68 @@ IB_SAFE(function()
             end
         end)
 
+        -- Underwater City (Fishman) is a separate room reached through the whirlpool.
+        -- Instead of tweening straight to the underwater-city coords, swim to the
+        -- whirlpool first and dive in to be teleported to the city.
+        local WHIRLPOOL = CFrame.new(4078.927490234375, -13.781997680664064, -1814.863037109375)
+        local function underwaterGate(quest)
+            if quest.id ~= "FishmanQuest" then return false end
+            local root = characterRoot()
+            if not root then return false end
+            -- already inside the city (close to the quest area): farm normally
+            if (root.Position - quest.position.Position).Magnitude < 3000 then return false end
+            -- travel to the whirlpool instead of the city coords
+            while running and characterRoot() == root and currentQuest() == quest do
+                local dir = WHIRLPOOL.Position - root.Position
+                local d = dir.Magnitude
+                if d <= 8 then break end
+                local step = math.min(d, 120)
+                local tween = tweens:Create(root, TweenInfo.new(math.max(step / 250, 0.05), Enum.EasingStyle.Linear), {
+                    CFrame = CFrame.new(root.Position + dir.Unit * step)
+                })
+                local done = false
+                local connection = tween.Completed:Connect(function() done = true end)
+                tween:Play()
+                repeat
+                    root.AssemblyLinearVelocity = Vector3.zero
+                    root.AssemblyAngularVelocity = Vector3.zero
+                    task.wait(0.05)
+                until done or not running or characterRoot() ~= root or currentQuest() ~= quest
+                if not done then tween:Cancel() end
+                connection:Disconnect()
+            end
+            -- at the whirlpool: go inside to be sent to the underwater city
+            local atWhirlpool = characterRoot()
+            if running and atWhirlpool and (atWhirlpool.Position - WHIRLPOOL.Position).Magnitude < 60 then
+                pcall(function() comm:InvokeServer("requestEntrance", WHIRLPOOL.Position) end)
+                local started = os.clock()
+                repeat
+                    task.wait(0.1)
+                    local r = characterRoot()
+                    if not running or not r then break end
+                    if (r.Position - quest.position.Position).Magnitude < 3000 then break end
+                until os.clock() - started > 6
+            end
+            return true
+        end
+
         task.spawn(function()
             while running do
                 task.wait(0.15)
                 local root = characterRoot()
                 local quest = currentQuest()
                 if root and quest then
-                    equipMelee()
-                    acceptAtNpc(quest)
-                    local mob = findMob(quest.mob)
-                    if mob then
-                        moveTo(quest, mob)
+                    if underwaterGate(quest) then
+                        -- traveling through the whirlpool into the city
                     else
-                        moveTo(quest)
+                        equipMelee()
+                        acceptAtNpc(quest)
+                        local mob = findMob(quest.mob)
+                        if mob then
+                            moveTo(quest, mob)
+                        else
+                            moveTo(quest)
+                        end
                     end
                 end
             end
