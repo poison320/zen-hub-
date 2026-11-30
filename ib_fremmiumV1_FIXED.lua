@@ -177,8 +177,7 @@ Settings.Defaults = {
     PortalUnLock = false,
     
     -- Tween
-    TweenSpeedFar = 170,
-    TweenSpeedNear = 900,
+    TweenSpeed = 300,
     
     -- Bring Mobs
     BringRange = 235,
@@ -362,10 +361,9 @@ end, 199)
 IB_SAFE(function() if World1 then
 	Boss = {
 			"The Gorilla King",
-			"Bobby",
-			"The Saw",
+			"Chef",
 			"Yeti",
-			"Mob Leader",
+			"Mob Boss",
 			"Vice Admiral",
 			"Saber Expert",
 			"Warden",
@@ -375,7 +373,6 @@ IB_SAFE(function() if World1 then
 			"Lightning God",
 			"Cyborg",
 			"Ice Admiral",
-			"Greybeard",
 		};
 elseif World2 then
 	Boss = {
@@ -1502,139 +1499,109 @@ IB_SAFE(function() if M and M ~= C then
 end;
 end, 1085)
 
--- ===== QoL: unified smooth tween movement =====
+-- ===== QoL: unified smooth tween movement (ib_fremmium style) =====
 IB_SAFE(function()
     local g = getgenv()
-    g.TweenSpeedFar = tonumber(GetSetting("TweenSpeedFar_Save", 170)) or 170
-    g.TweenSpeedNear = tonumber(GetSetting("TweenSpeedNear_Save", 900)) or 900
-    g.SmoothTween = GetSetting("SmoothTween_Save", true)
-    g.TweenEasing = GetSetting("TweenEasing_Save", "Linear")
-
-    local EASE_STYLES = {
-        Linear = Enum.EasingStyle.Linear,
-        Sine = Enum.EasingStyle.Sine,
-        Quad = Enum.EasingStyle.Quad,
-        Cubic = Enum.EasingStyle.Cubic,
-        Quint = Enum.EasingStyle.Quint,
-    }
-
-    local IB_Move = { active = false, tween = nil, goal = nil, duration = 0 }
-    g.IB_Move = IB_Move
-
-    local function stopMoveTween()
-        if IB_Move.tween then
-            pcall(function() IB_Move.tween:Cancel() end)
-        end
-        IB_Move.tween = nil
-        IB_Move.goal = nil
-        IB_Move.active = false
-    end
-    g.IB_CancelMove = stopMoveTween
+    g.TweenSpeed = tonumber(GetSetting("TweenSpeed_Save", 300)) or 300
+    shouldTween = false
 
     _tp = function(target)
         if not target then return end
         local char = plr.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        if not hrp then return end
-        if not C or not C.Parent then
-            pcall(function() hrp.CFrame = target end)
-            return
-        end
+        if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+        local HRP = char.HumanoidRootPart
 
-        -- while a fruit run is active, ignore movement requests from farm loops
         if g.FruitGoing and not g.IB_AllowTp then return end
 
-        -- already heading to (almost) this exact point: don't cancel/restart the tween
-        if IB_Move.active and IB_Move.goal and (target.Position - IB_Move.goal.Position).Magnitude < 2 then
-            return
-        end
-
-        stopMoveTween()
         shouldTween = true
         g.OnFarm = false
 
-        if hrp.Anchored then
-            hrp.Anchored = false
+        if HRP.Anchored then
+            HRP.Anchored = false
             task.wait()
         end
 
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum and hum.Sit then
-            C.CFrame = CFrame.new(hrp.Position.X, target.Y, hrp.Position.Z)
-        else
-            C.CFrame = hrp.CFrame
-        end
-
-        local dist = (target.Position - hrp.Position).Magnitude
-        local speed
-        if dist <= 90 then
-            speed = tonumber(g.TweenSpeedNear) or 900
-        else
-            speed = tonumber(g.TweenSpeedFar) or 170
-        end
+        local dist = (target.Position - HRP.Position).Magnitude
+        local speed = g.TweenSpeed or 300
         if speed < 1 then speed = 1 end
 
-        local duration = math.clamp(dist / speed, 0.03, 30)
-        local style = EASE_STYLES[g.TweenEasing] or Enum.EasingStyle.Linear
-        local direction = g.SmoothTween and Enum.EasingDirection.InOut or Enum.EasingDirection.Out
-        local info = TweenInfo.new(duration, style, direction)
+        local info = TweenInfo.new(dist / speed, Enum.EasingStyle.Linear)
+        local tween = TweenService:Create(C, info, { CFrame = target })
 
-        local tw = TweenService:Create(C, info, { CFrame = target })
-        IB_Move.active = true
-        IB_Move.tween = tw
-        IB_Move.goal = target
-        IB_Move.duration = duration
+        if char.Humanoid.Sit == true then
+            C.CFrame = CFrame.new(C.Position.X, target.Y, C.Position.Z)
+        end
 
-        tw:Play()
-        tw.Completed:Once(function()
-            if IB_Move.tween == tw then
-                IB_Move.tween = nil
-                IB_Move.goal = nil
-                IB_Move.active = false
+        tween:Play()
+
+        task.spawn(function()
+            while tween.PlaybackState == Enum.PlaybackState.Playing do
+                if not shouldTween then
+                    tween:Cancel()
+                    break
+                end
+                task.wait(.1)
             end
+            g.OnFarm = true
         end)
     end
 
-    -- one RenderStepped loop replaces the two old task.wait() loops. Copying C exactly
-    -- removes the 200-stud snap and the per-frame stutter, and it works while farming or not.
-    local RunService = game:GetService("RunService")
+    TeleportToTarget = function(I)
+        _tp(I)
+    end
+
+    notween = function(I)
+        plr.Character.HumanoidRootPart.CFrame = I
+    end
+
     task.spawn(function()
-        repeat task.wait() until plr.Character and plr.Character.PrimaryPart
-        if C and C.Parent then C.CFrame = plr.Character.PrimaryPart.CFrame end
+        while task.wait() do
+            if C and C.Parent == workspace then
+                if shouldTween then
+                    g.OnFarm = true
+                else
+                    g.OnFarm = false
+                end
+            else
+                g.OnFarm = false
+            end
+        end
     end)
 
-    -- keep the tween target on the character after a respawn so it never flies back to the death spot
-    plr.CharacterAdded:Connect(function()
-        task.wait(0.5)
-        if IB_Move.active then return end
-        local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-        if hrp and C and C.Parent then C.CFrame = hrp.CFrame end
-    end)
-
-    local nextNoClip = 0
-    RunService.RenderStepped:Connect(function()
-        local char = plr.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        if not hrp then return end
-        local moving = IB_Move.active or shouldTween or g.FruitGoing == true
-        g.OnFarm = moving
-        if moving then
-            -- cheap noclip while moving (was done every frame before); keeps the tween from snagging on walls
-            local now = os.clock()
-            if now >= nextNoClip then
-                nextNoClip = now + 0.3
-                for _, part in ipairs(char:GetDescendants()) do
-                    if part:IsA("BasePart") and part.CanCollide then
-                        part.CanCollide = false
+    task.spawn(function()
+        local I = plr
+        repeat task.wait() until I.Character and I.Character.PrimaryPart
+        C.CFrame = I.Character.PrimaryPart.CFrame
+        while task.wait() do
+            pcall(function()
+                if g.OnFarm then
+                    if C and C.Parent == workspace then
+                        local e = I.Character and I.Character.PrimaryPart
+                        if e and (e.Position - C.Position).Magnitude <= 200 then
+                            e.CFrame = C.CFrame
+                        else
+                            C.CFrame = e.CFrame
+                        end
+                    end
+                    local e = I.Character
+                    if e then
+                        for _, v in pairs(e:GetChildren()) do
+                            if v:IsA("BasePart") then
+                                v.CanCollide = false
+                            end
+                        end
+                    end
+                else
+                    local e = I.Character
+                    if e then
+                        for _, v in pairs(e:GetChildren()) do
+                            if v:IsA("BasePart") then
+                                v.CanCollide = true
+                            end
+                        end
                     end
                 end
-            end
-            if C and C.Parent then
-                if (C.Position - hrp.Position).Magnitude > 500 then
-                    C.CFrame = hrp.CFrame
-                end
-                hrp.CFrame = C.CFrame
-            end
+            end)
         end
     end)
 end, 1149)
@@ -1671,6 +1638,16 @@ IB_SAFE(function()
                             Text = tostring(obj.Name) .. " has spawned in the server!",
                             Duration = 8,
                         })
+                    end)
+                    pcall(function()
+                        if bearlib then
+                            bearlib:Notify({
+                                Title = "Fruit Spawned!",
+                                Description = tostring(obj.Name) .. " has spawned in the server!",
+                                Duration = 8,
+                                Type = "default",
+                            })
+                        end
                     end)
                 end
             end
@@ -1728,7 +1705,7 @@ IB_SAFE(function()
         pcall(function() _tp(handle.CFrame) end)
         g.IB_AllowTp = false
 
-        local speed = tonumber(g.TweenSpeedFar) or 170
+        local speed = tonumber(g.TweenSpeed) or 300
         if speed < 1 then speed = 1 end
         local deadline = os.clock() + math.clamp((dist or 0) / speed + 6, 6, 25)
 
@@ -1761,7 +1738,7 @@ IB_SAFE(function()
             if not g.AutoFruit then break end
         end
         if not reached then
-            pcall(function() if g.IB_CancelMove then g.IB_CancelMove() end end)
+            shouldTween = false
         end
         if obj.Parent then
             task.wait(0.25)
@@ -1904,80 +1881,76 @@ IB_SAFE(function() QuestB = function()
 				Qname = "JungleQuest";
 				Qdata = 3;
 				PosQBoss = CFrame.new(-1601.6553955078, 36.85213470459, 153.38809204102);
-				PosB = CFrame.new(-1088.75977, 8.13463783, -488.559906, -0.707134247, 0, .707079291, 0, 1, 0, -0.707079291, 0, -0.707134247);
-			elseif _G.FindBoss == "Bobby" then
-				bMon = "Bobby";
+				PosB = CFrame.new(-1193.9066162109375, 10.721458435058594, -549.8472900390625);
+			elseif _G.FindBoss == "Chef" then
+				bMon = "Chef";
 				Qname = "BuggyQuest1";
 				Qdata = 3;
 				PosQBoss = CFrame.new(-1140.1761474609, 4.752049446106, 3827.4057617188);
-				PosB = CFrame.new(-1087.3760986328, 46.949409484863, 4040.1462402344);
-			elseif _G.FindBoss == "The Saw" then
-				bMon = "The Saw";
-				PosB = CFrame.new(-784.89715576172, 72.427383422852, 1603.5822753906);
+				PosB = CFrame.new(-1120.4521484375, 54.70700073242188, 4121.1572265625);
+			elseif _G.FindBoss == "Mob Boss" then
+				bMon = "Mob Boss";
+				Qname = "BuggyQuest1";
+				Qdata = 3;
+				PosQBoss = CFrame.new(-1140.1761474609, 4.752049446106, 3827.4057617188);
+				PosB = CFrame.new(-2880.716064453125, 6.690223693847656, 5430.85302734375);
 			elseif _G.FindBoss == "Yeti" then
 				bMon = "Yeti";
 				Qname = "SnowQuest";
 				Qdata = 3;
 				PosQBoss = CFrame.new(1386.8073730469, 87.272789001465, -1298.3576660156);
-				PosB = CFrame.new(1218.7956542969, 138.01184082031, -1488.0262451172);
-			elseif _G.FindBoss == "Mob Leader" then
-				bMon = "Mob Leader";
-				PosB = CFrame.new(-2844.7307128906, 7.4180502891541, 5356.6723632813);
+				PosB = CFrame.new(1181.66162109375, 104.03304290771484, -1616.931884765625);
 			elseif _G.FindBoss == "Vice Admiral" then
 				bMon = "Vice Admiral";
 				Qname = "MarineQuest2";
 				Qdata = 2;
 				PosQBoss = CFrame.new(-5036.2465820313, 28.677835464478, 4324.56640625);
-				PosB = CFrame.new(-5006.5454101563, 88.032081604004, 4353.162109375);
+				PosB = CFrame.new(-5010.81982421875, 15.06159496307373, 4383.7275390625);
 			elseif _G.FindBoss == "Saber Expert" then
 				bMon = "Saber Expert";
-				PosB = CFrame.new(-1458.89502, 29.8870335, -50.633564);
+				PosQBoss = CFrame.new(-1458.89502, 29.8870335, -50.633564);
+				PosB = CFrame.new(-1527.204345703125, 34.09202575683594, -33.16007614135742);
 			elseif _G.FindBoss == "Warden" then
 				bMon = "Warden";
 				Qname = "ImpelQuest";
 				Qdata = 1;
 				PosB = CFrame.new(5278.04932, 2.15167475, 944.101929, .220546961, -4.49946401e-06, .975376427, -1.95412576e-05, 1, 9.03162072e-06, -0.975376427, -2.10519756e-05, .220546961);
-				PosQBoss = CFrame.new(5191.86133, 2.84020686, 686.438721, -0.731384635, 0, .681965172, 0, 1, 0, -0.681965172, 0, -0.731384635);
-		elseif _G.FindBoss == "Magma General" then
-			bMon = "Magma General";
-			Qname = "MagmaQuest";
-			Qdata = 3;
-			PosQBoss = CFrame.new(-5314.6220703125, 12.262420654297, 8517.279296875);
-			PosB = CFrame.new(-5765.8969726563, 82.92064666748, 8718.3046875);
+				PosQBoss = CFrame.new(5623.16552734375, 1.3566784858703613, 733.8088989257812);
+			elseif _G.FindBoss == "Magma General" then
+				bMon = "Magma General";
+				Qname = "MagmaQuest";
+				Qdata = 3;
+				PosQBoss = CFrame.new(-5314.6220703125, 12.262420654297, 8517.279296875);
+				PosB = CFrame.new(-5625.7099609375, 55.44382095336914, 8623.01171875);
 			elseif _G.FindBoss == "Fishman Lord" then
 				bMon = "Fishman Lord";
 				Qname = "FishmanQuest";
 				Qdata = 3;
 				PosQBoss = CFrame.new(61122.65234375, 18.497442245483, 1569.3997802734);
-				PosB = CFrame.new(61260.15234375, 30.950881958008, 1193.4329833984);
-		elseif _G.FindBoss == "Sky Warlord" then
-			bMon = "Sky Warlord";
-			Qname = "SkyExp1Quest";
-			Qdata = 3;
-			PosQBoss = CFrame.new(-7861.947265625, 5545.517578125, -379.85974121094);
-			PosB = CFrame.new(-7866.1333007813, 5576.4311523438, -546.74816894531);
-		elseif _G.FindBoss == "Lightning God" then
-			bMon = "Lightning God";
-			Qname = "SkyExp2Quest";
-			Qdata = 3;
-			PosQBoss = CFrame.new(-7903.3828125, 5635.9897460938, -1410.923828125);
-			PosB = CFrame.new(-7994.984375, 5761.025390625, -2088.6479492188);
+				PosB = CFrame.new(61352.90234375, 67.16700744628906, 1029.1109619140625);
+			elseif _G.FindBoss == "Sky Warlord" then
+				bMon = "Sky Warlord";
+				Qname = "SkyExp1Quest";
+				Qdata = 3;
+				PosQBoss = CFrame.new(-7861.947265625, 5545.517578125, -379.85974121094);
+				PosB = CFrame.new(-6271.55859375, 5472.7763671875, 1887.7705078125);
+			elseif _G.FindBoss == "Lightning God" then
+				bMon = "Lightning God";
+				Qname = "SkyExp2Quest";
+				Qdata = 3;
+				PosQBoss = CFrame.new(-7903.3828125, 5635.9897460938, -1410.923828125);
+				PosB = CFrame.new(-7125.41455078125, 5596.06298828125, 111.5186996459961);
 			elseif _G.FindBoss == "Cyborg" then
 				bMon = "Cyborg";
 				Qname = "FountainQuest";
 				Qdata = 3;
 				PosQBoss = CFrame.new(5258.2788085938, 38.526931762695, 4050.044921875);
-				PosB = CFrame.new(6094.0249023438, 73.770050048828, 3825.7348632813);
+				PosB = CFrame.new(6252.3916015625, 9.318766593933105, 4941.388671875);
 			elseif _G.FindBoss == "Ice Admiral" then
 				bMon = "Ice Admiral";
 				Qdata = nil;
-				PosQBoss = CFrame.new(1266.08948, 26.1757946, -1399.57678, -0.573599219, 0, -0.81913656, 0, 1, 0, .81913656, 0, -0.573599219);
-				PosB = CFrame.new(1266.08948, 26.1757946, -1399.57678, -0.573599219, 0, -0.81913656, 0, 1, 0, .81913656, 0, -0.573599219);
-			elseif _G.FindBoss == "Greybeard" then
-				bMon = "Greybeard";
-				Qdata = nil;
-				PosQBoss = CFrame.new(-5081.3452148438, 85.221641540527, 4257.3588867188);
-				PosB = CFrame.new(-5081.3452148438, 85.221641540527, 4257.3588867188);
+				PosQBoss = CFrame.new(1212.383056640625, 20.39800071716309, -1429.6390380859375);
+				PosB = CFrame.new(1212.383056640625, 20.39800071716309, -1429.6390380859375);
 			end;
 		end;
 		if World2 then
@@ -2293,14 +2266,14 @@ IB_SAFE(function() QuestCheck = function()
             Qdata = 1
             Qname = "SkyExp2Quest"
             NameMon = "Royal Squad"
-            PosQ = CFrame.new(-7906.81592, 5634.6626, -1411.99194)
+            PosQ = CFrame.new(-7033.1, 5588.2, 1353.1)
             PosM = CFrame.new(-6798.3, 5551.9, 1213.8)
         elseif I >= 550 and I <= 624 then
             Mon = "Royal Soldier"
             Qdata = 2
             Qname = "SkyExp2Quest"
             NameMon = "Royal Soldier"
-            PosQ = CFrame.new(-7906.81592, 5634.6626, -1411.99194)
+            PosQ = CFrame.new(-7033.1, 5588.2, 1353.1)
             PosM = CFrame.new(-7064.4, 5541.1, 939.4)
         elseif I >= 625 and I <= 649 then
             Mon = "Galley Pirate"
@@ -3670,6 +3643,22 @@ local v15; IB_SAFE(function() v15 = Window:MakeTab({
 })
 end)
 
+IB_SAFE(function()
+    local function updateTabVisibility()
+        local inWorld1 = World1
+        if v6 then pcall(function() v6:SetVisible(not inWorld1) end) end
+        if v7 then pcall(function() v7:SetVisible(not inWorld1) end) end
+        if v8 then pcall(function() v8:SetVisible(not inWorld1) end) end
+        if v10 then pcall(function() v10:SetVisible(not inWorld1) end) end
+    end
+    updateTabVisibility()
+    spawn(function()
+        while task.wait(5) do
+            pcall(updateTabVisibility)
+        end
+    end)
+end, 2775)
+
 local Time; IB_SAFE(function() Time = v1:AddParagraph({
     Title = "Time Zone",
     Desc = ""
@@ -4107,32 +4096,18 @@ IB_SAFE(function() v4:AddSection({"Tween / Movement"})
 end, 3132)
 
 IB_SAFE(function() v4:AddSlider({
-    Name = "Tween Speed Far (farm)",
+    Name = "Tween Speed",
     Min = 10,
     Max = 1000,
-    Default = tonumber(GetSetting("TweenSpeedFar_Save", 170)) or 170,
+    Default = tonumber(GetSetting("TweenSpeed_Save", 300)) or 300,
     Increment = 10,
     Callback = function(val)
-        getgenv().TweenSpeedFar = val
-        _G.SaveData["TweenSpeedFar_Save"] = val
+        getgenv().TweenSpeed = val
+        _G.SaveData["TweenSpeed_Save"] = val
         SaveSettings()
     end
 })
 end, 3133)
-
-IB_SAFE(function() v4:AddSlider({
-    Name = "Tween Speed Near (<=90 studs)",
-    Min = 100,
-    Max = 3000,
-    Default = tonumber(GetSetting("TweenSpeedNear_Save", 900)) or 900,
-    Increment = 50,
-    Callback = function(val)
-        getgenv().TweenSpeedNear = val
-        _G.SaveData["TweenSpeedNear_Save"] = val
-        SaveSettings()
-    end
-})
-end, 3134)
 
 IB_SAFE(function() v4:AddToggle({
     Name = "Smooth Tween",
@@ -5611,6 +5586,7 @@ v2:AddToggle({
 
 spawn(function()
     local FactoryPos = CFrame.new(448.46756, 199.356781, -441.389252)
+    local _savedFar = nil
 
     while task.wait(Sec) do
         pcall(function()
@@ -6109,6 +6085,210 @@ v2:AddToggle({
         SaveSettings()
     end
 })
+
+v2:AddToggle({
+    Name = "Auto Saber Quest",
+    Default = GetSetting("AutoSaberQuest_Save", false),
+    Callback = function(v)
+        _G.AutoSaberQuest = v
+        _G.SaveData["AutoSaberQuest_Save"] = v
+        SaveSettings()
+    end
+})
+
+spawn(function()
+    while wait(Sec) do
+        pcall(function()
+            if _G.AutoSaberQuest and World1 then
+                if plr.Backpack:FindFirstChild("Saber") or (plr.Character and plr.Character:FindFirstChild("Saber")) then
+                    _G.AutoSaberQuest = false
+                    _G.SaberStep = 0
+                    return
+                end
+                if plr.Data.Level.Value < 200 then return end
+
+                local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+
+                _G.SaberStep = _G.SaberStep or 0
+
+                if _G.SaberStep == 0 then
+                    -- Step 1: Press 5 Jungle buttons one at a time
+                    local buttons = {
+                        workspace.Map.Jungle.QuestPlates.Plate1.Button,
+                        workspace.Map.Jungle.QuestPlates.Plate2.Button,
+                        workspace.Map.Jungle.QuestPlates.Plate3.Button,
+                        workspace.Map.Jungle.QuestPlates.Plate4.Button,
+                        workspace.Map.Jungle.QuestPlates.Plate5.Button,
+                    }
+                    _G.SaberButtonIndex = _G.SaberButtonIndex or 1
+                    local idx = _G.SaberButtonIndex
+                    if idx <= #buttons then
+                        local btn = buttons[idx]
+                        if btn and btn.Parent then
+                            local dist = (hrp.Position - btn.Position).Magnitude
+                            if dist > 12 then
+                                _tp(btn.CFrame)
+                            else
+                                pcall(function() fireclickdetector(btn:FindFirstChild("ClickDetector")) end)
+                                pcall(function() fireproximityprompt(btn:FindFirstChild("ProximityPrompt"), math.huge) end)
+                                task.wait(0.4)
+                                _G.SaberButtonIndex = idx + 1
+                            end
+                        else
+                            _G.SaberButtonIndex = idx + 1
+                        end
+                    else
+                        _G.SaberStep = 1
+                        _G.SaberButtonIndex = 1
+                    end
+                elseif _G.SaberStep == 1 then
+                    -- Step 2: Grab Torch from Jungle treehouse hole
+                    if plr.Backpack:FindFirstChild("Torch") or (plr.Character and plr.Character:FindFirstChild("Torch")) then
+                        _G.SaberStep = 2
+                    else
+                        local torch = workspace.Map.Jungle:FindFirstChild("Torch")
+                        if torch then
+                            local dist = (hrp.Position - torch.Position).Magnitude
+                            if dist > 10 then
+                                _tp(torch.CFrame)
+                            else
+                                pcall(function() fireproximityprompt(torch:FindFirstChild("ProximityPrompt"), math.huge) end)
+                                pcall(function() fireclickdetector(torch:FindFirstChild("ClickDetector")) end)
+                                task.wait(0.5)
+                                if plr.Backpack:FindFirstChild("Torch") or (plr.Character and plr.Character:FindFirstChild("Torch")) then
+                                    _G.SaberStep = 2
+                                end
+                            end
+                        else
+                            _tp(CFrame.new(-1679.263427734375, 20.49015235900879, 170.76593017578125))
+                        end
+                    end
+                elseif _G.SaberStep == 2 then
+                    -- Step 3: Burn red door in Desert with torch, then get Cup
+                    if plr.Backpack:FindFirstChild("Cup") or (plr.Character and plr.Character:FindFirstChild("Cup")) then
+                        _G.SaberStep = 3
+                    elseif plr.Backpack:FindFirstChild("Torch") or (plr.Character and plr.Character:FindFirstChild("Torch")) then
+                        -- Have torch, burn the desert door
+                        local hum = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+                        if hum then
+                            local torchTool = plr.Backpack:FindFirstChild("Torch") or (plr.Character and plr.Character:FindFirstChild("Torch"))
+                            if torchTool and torchTool.Parent ~= plr.Character then
+                                hum:EquipTool(torchTool)
+                            end
+                        end
+                        _tp(CFrame.new(1109.4710693359375, 2.210407257080078, 4402.8935546875))
+                        task.wait(0.5)
+                        -- Fire all nearby prompts/clickdetectors to burn the door
+                        for _, obj in pairs(workspace:GetDescendants()) do
+                            if obj:IsA("BasePart") and (obj.Position - hrp.Position).Magnitude <= 25 then
+                                local cd = obj:FindFirstChild("ClickDetector")
+                                local pp = obj:FindFirstChild("ProximityPrompt")
+                                if cd then pcall(function() fireclickdetector(cd) end) end
+                                if pp then pcall(function() fireproximityprompt(pp, math.huge) end) end
+                            end
+                        end
+                        task.wait(0.5)
+                        local cup = workspace.Map.Desert and workspace.Map.Desert:FindFirstChild("Cup")
+                        if cup then
+                            local dist = (hrp.Position - cup.Position).Magnitude
+                            if dist <= 10 then
+                                pcall(function() fireproximityprompt(cup:FindFirstChild("ProximityPrompt"), math.huge) end)
+                                pcall(function() fireclickdetector(cup:FindFirstChild("ClickDetector")) end)
+                                task.wait(0.5)
+                                if plr.Backpack:FindFirstChild("Cup") or (plr.Character and plr.Character:FindFirstChild("Cup")) then
+                                    _G.SaberStep = 3
+                                end
+                            end
+                        end
+                    else
+                        -- No torch yet, go get it
+                        local torch = workspace.Map.Jungle:FindFirstChild("Torch")
+                        if torch then
+                            local dist = (hrp.Position - torch.Position).Magnitude
+                            if dist > 10 then
+                                _tp(torch.CFrame)
+                            else
+                                pcall(function() fireproximityprompt(torch:FindFirstChild("ProximityPrompt"), math.huge) end)
+                                pcall(function() fireclickdetector(torch:FindFirstChild("ClickDetector")) end)
+                                task.wait(0.5)
+                            end
+                        else
+                            _tp(CFrame.new(-1679.263427734375, 20.49015235900879, 170.76593017578125))
+                        end
+                    end
+                elseif _G.SaberStep == 3 then
+                    -- Step 4: Fill cup with ice stalactite water in Frozen Village cave
+                    _tp(CFrame.new(1212.383056640625, 20.39800071716309, -1399.57678))
+                    task.wait(1)
+                    _G.SaberStep = 4
+                elseif _G.SaberStep == 4 then
+                    -- Step 5: Give filled cup to sick man in Frozen Village hut
+                    _tp(CFrame.new(1212.383056640625, 26.1757946, -1399.57678))
+                    task.wait(1)
+                    replicated.Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "Detective")
+                    _G.SaberStep = 5
+                elseif _G.SaberStep == 5 then
+                    -- Step 6: Talk to Rich Man in Pirate Village
+                    _tp(CFrame.new(-712.82727050781, 98.577049255371, 5711.9541015625))
+                    task.wait(1)
+                    replicated.Remotes.CommF_:InvokeServer("StartQuest", "BartiloQuest", 1)
+                    _G.SaberStep = 6
+                elseif _G.SaberStep == 6 then
+                    -- Step 7: Defeat Mob Leader on Jean-Luc Island
+                    local mobPos = CFrame.new(-2880.716064453125, 6.690223693847656, 5430.85302734375)
+                    local dist = (hrp.Position - mobPos.Position).Magnitude
+                    if dist > 15 then
+                        _tp(mobPos)
+                    else
+                        for _, e in pairs(Enemies:GetChildren()) do
+                            if e.Name == "Mob Leader" and G.Alive(e) then
+                                repeat
+                                    task.wait()
+                                    G.Kill(e, _G.AutoSaberQuest)
+                                until _G.AutoSaberQuest == false or e.Humanoid.Health <= 0
+                            end
+                        end
+                        _G.SaberStep = 7
+                    end
+                elseif _G.SaberStep == 7 then
+                    -- Step 8: Return to Rich Man for Ancient Relic
+                    _tp(CFrame.new(-712.82727050781, 98.577049255371, 5711.9541015625))
+                    task.wait(1)
+                    replicated.Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "Detective")
+                    _G.SaberStep = 8
+                elseif _G.SaberStep == 8 then
+                    -- Step 9: Place Ancient Relic in relic-shaped hole near Gacha area in Jungle
+                    _tp(CFrame.new(-1458.89502, 29.8870335, -50.633564))
+                    task.wait(1)
+                    replicated.Remotes.CommF_:InvokeServer("StartQuest", "SaberQuest", 1)
+                    _G.SaberStep = 9
+                elseif _G.SaberStep == 9 then
+                    -- Step 10: Fight Saber Expert
+                    local saberExpert = workspace.NPCs and workspace.NPCs:FindFirstChild("Saber Expert")
+                    if not saberExpert then
+                        for _, obj in pairs(workspace:GetDescendants()) do
+                            if obj:IsA("Model") and obj.Name == "Saber Expert" then
+                                saberExpert = obj
+                                break
+                            end
+                        end
+                    end
+                    if saberExpert and saberExpert:FindFirstChild("HumanoidRootPart") then
+                        local dist = (hrp.Position - saberExpert.HumanoidRootPart.Position).Magnitude
+                        if dist > 10 then
+                            _tp(saberExpert.HumanoidRootPart.CFrame)
+                        else
+                            replicated.Remotes.CommF_:InvokeServer("StartQuest", "SaberQuest", 1)
+                        end
+                    else
+                        _tp(CFrame.new(-1527.204345703125, 34.09202575683594, -33.16007614135742))
+                    end
+                end
+            end
+        end)
+    end
+end)
 
 local function EquipWeaponBoss()
     local char = game.Players.LocalPlayer.Character
@@ -7126,20 +7306,39 @@ IB_SAFE(function() if World1 then
                 if _G.TravelDres then
 
                     if plr.Data.Level.Value >= 700 then
+                        _G.Sea2Step = _G.Sea2Step or 0
+
                         local IceDoor = workspace.Map and workspace.Map:FindFirstChild("Ice") and workspace.Map.Ice:FindFirstChild("Door")
-                        if IceDoor then
+                        local doorClosed = IceDoor and IceDoor.CanCollide == true and IceDoor.Transparency == 0
+                        local doorOpen = IceDoor and IceDoor.CanCollide == false and IceDoor.Transparency == 1
+                        local iceAdmiralAlive = Enemies:FindFirstChild("Ice Admiral") ~= nil
 
-                            if IceDoor.CanCollide == true and IceDoor.Transparency == 0 then
-
+                        if _G.Sea2Step == 0 then
+                            if doorOpen then
+                                _G.Sea2Step = 1
+                            else
                                 replicated.Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "Detective")
                                 EquipWeapon("Key")
-                                repeat
-                                    wait()
-                                    _tp(CFrame.new(1347.7124, 37.3751602, -1325.6488))
-                                until not _G.TravelDres or (Root.Position - CFrame.new(1347.7124, 37.3751602, -1325.6488).Position).Magnitude <= 5
-                            
-
-                            elseif IceDoor.CanCollide == false and IceDoor.Transparency == 1 then
+                                _tp(CFrame.new(1347.7124, 37.3751602, -1325.6488))
+                                task.wait(0.3)
+                                pcall(function() fireproximityprompt(IceDoor:FindFirstChild("ProximityPrompt"), math.huge) end)
+                                pcall(function() fireclickdetector(IceDoor:FindFirstChild("ClickDetector")) end)
+                            end
+                        elseif _G.Sea2Step == 1 then
+                            if not doorOpen then
+                                _G.Sea2Step = 0
+                            elseif iceAdmiralAlive then
+                                for _, e in pairs(Enemies:GetChildren()) do
+                                    if e.Name == "Ice Admiral" and G.Alive(e) then
+                                        repeat
+                                            task.wait()
+                                            G.Kill(e, _G.TravelDres)
+                                        until _G.TravelDres == false or e.Humanoid.Health <= 0
+                                    end
+                                end
+                            else
+                                _tp(CFrame.new(1347.7124, 37.3751602, -1325.6488))
+                                task.wait(0.5)
                                 if Enemies:FindFirstChild("Ice Admiral") then
                                     for _, e in pairs(Enemies:GetChildren()) do
                                         if e.Name == "Ice Admiral" and G.Alive(e) then
@@ -7147,17 +7346,19 @@ IB_SAFE(function() if World1 then
                                                 task.wait()
                                                 G.Kill(e, _G.TravelDres)
                                             until _G.TravelDres == false or e.Humanoid.Health <= 0
-
-                                            replicated.Remotes.CommF_:InvokeServer("TravelDressrosa")
                                         end
                                     end
-                                else
-                                    _tp(CFrame.new(1347.7124, 37.3751602, -1325.6488))
                                 end
-                            else
-
-                                replicated.Remotes.CommF_:InvokeServer("TravelDressrosa")
+                                _G.Sea2Step = 2
                             end
+                        elseif _G.Sea2Step == 2 then
+                            replicated.Remotes.CommF_:InvokeServer("DressrosaQuestProgress", "Detective")
+                            EquipWeapon("Key")
+                            _tp(CFrame.new(1347.7124, 37.3751602, -1325.6488))
+                            _G.Sea2Step = 3
+                        elseif _G.Sea2Step == 3 then
+                            replicated.Remotes.CommF_:InvokeServer("TravelDressrosa")
+                            _G.Sea2Step = 0
                         end
                     end
                 end
@@ -11556,6 +11757,43 @@ end, 9515)
 
 
 IB_SAFE(function() v9:AddToggle({
+    Name = "IB Fruit Tween",
+    Default = GetSetting("TwFruits_Save", false),
+    Callback = function(Value)
+        _G.TwFruits = Value
+        _G.SaveData["TwFruits_Save"] = Value
+        SaveSettings()
+    end
+})
+end, 9516)
+
+IB_SAFE(function() spawn(function()
+    while wait(Sec) do
+        if _G.TwFruits then
+            pcall(function()
+                local char = plr.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                local nearest, nearestDist = nil, math.huge
+                for _, obj in pairs(workspace:GetChildren()) do
+                    if string.find(obj.Name, "Fruit") and obj:FindFirstChild("Handle") then
+                        local d = (obj.Handle.Position - hrp.Position).Magnitude
+                        if d < nearestDist then
+                            nearest, nearestDist = obj, d
+                        end
+                    end
+                end
+                if nearest and nearestDist > 5 then
+                    _tp(nearest.Handle.CFrame)
+                end
+            end)
+        end
+    end
+end)
+end, 9517)
+
+
+IB_SAFE(function() v9:AddToggle({
     Name = "Auto Random Fruit",
     Default = GetSetting("Random_Auto_Save", false),
     Callback = function(Value)
@@ -11570,7 +11808,12 @@ IB_SAFE(function() spawn(function()
     while task.wait(0.5) do
         pcall(function()
             if _G.Random_Auto then
-                replicated.Remotes.CommF_:InvokeServer("Cousin", "Buy")
+                local bp = plr.Backpack
+                local count = 0
+                for _ in pairs(bp:GetChildren()) do count = count + 1 end
+                if count < 20 then
+                    replicated.Remotes.CommF_:InvokeServer("Cousin", "Buy")
+                end
             end
         end)
     end
