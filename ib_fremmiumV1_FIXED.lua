@@ -48,7 +48,10 @@ end, 40)
 IB_SAFE(function() _G.SaveData = _G.SaveData or {}
 end, 44)
 
-function SaveSettings()
+-- QoL: coalesce rapid saves (sliders used to rewrite Settings.json on every tick)
+local IB_SAVE_PENDING = false
+local IB_SAVE_LAST = 0
+local function IB_WriteSettings()
     if not writefile then return false end
     local success = pcall(function()
         local json = HttpService:JSONEncode(_G.SaveData)
@@ -56,6 +59,30 @@ function SaveSettings()
     end)
     return success
 end
+
+function SaveSettings(immediate)
+    if not writefile then return false end
+    local now = os.clock()
+    if immediate or now - IB_SAVE_LAST >= 0.25 then
+        IB_SAVE_LAST = now
+        return IB_WriteSettings()
+    end
+    if not IB_SAVE_PENDING then
+        IB_SAVE_PENDING = true
+        task.delay(0.3, function()
+            IB_SAVE_PENDING = false
+            IB_SAVE_LAST = os.clock()
+            IB_WriteSettings()
+        end)
+    end
+    return true
+end
+
+pcall(function()
+    game:BindToClose(function()
+        IB_WriteSettings()
+    end)
+end)
 
 function LoadSettings()
     if not (isfile and isfile(FullPath)) then return false end
@@ -76,6 +103,112 @@ end
 
 IB_SAFE(function() LoadSettings()
 end, 72)
+
+
+-- ===== Central Settings Module =====
+local Settings = {}
+Settings.__index = Settings
+
+Settings.Defaults = {
+    -- Farm
+    StartFarm = false,
+    AutoFarm_Bone = false,
+    AutoFarm_Cake = false,
+    FarmMastery_Dev = false,
+    FarmMastery_G = false,
+    AutoMaterial = false,
+    AutoTyrant = false,
+    Level = false,
+    SelectedFarmMode = "Level",
+    
+    -- Sea Events
+    SailBoats = false,
+    SeaBeast1 = false,
+    Leviathan1 = false,
+    PGB = false,
+    FishBoat = false,
+    TerrorShark = false,
+    Piranha = false,
+    Shark = false,
+    MobCrew = false,
+    HCM = false,
+    SeaHover = 60,
+    SeaM1Hover = 12,
+    SeaWaterClear = 14,
+    SeaSkillWaterClear = 45,
+    SeaM1Range = 70,
+    SeaSkillRange = 450,
+    SeaGunRange = 500,
+    SeaAutoFA = true,
+    SeaLockCamera = false,
+    
+    -- Combat
+    FastAttack = true,
+    FastAttackMode = "Fast Attack",
+    AutoKen = true,
+    InfSoru = false,
+    InfAblities = false,
+    infEnergy = false,
+    InfiniteObRange = false,
+    
+    -- Fruit
+    AutoFruit = false,
+    
+    -- Movement
+    NoClip = false,
+    WalkSpeedEnabled = false,
+    JumpEnabled = false,
+    WalkSpeedValue = 30,
+    JumpValue = 50,
+    
+    -- Visual
+    FullBright = false,
+    RTXMode = false,
+    IceWalk = false,
+    DisableChat = false,
+    DisableLeader = false,
+    AutoTime = false,
+    SelectDN = "Day",
+    
+    -- Misc
+    AutoHopAdmin = true,
+    AutoHopServer = false,
+    HopDelay = 30,
+    PortalUnLock = false,
+    
+    -- Tween
+    TweenSpeedFar = 170,
+    TweenSpeedNear = 900,
+    
+    -- Bring Mobs
+    BringRange = 235,
+    MaxBringMobs = 3,
+    BringMobsMode = "All",
+}
+
+function Settings:Get(key)
+    local saved = _G.SaveData[key]
+    if saved ~= nil then return saved end
+    return self.Defaults[key]
+end
+
+function Settings:Set(key, value)
+    _G.SaveData[key] = value
+    SaveSettings()
+end
+
+function Settings:LoadAll()
+    for k, v in pairs(self.Defaults) do
+        if _G.SaveData[k] == nil then
+            _G.SaveData[k] = v
+        end
+    end
+    SaveSettings()
+end
+
+-- Expose globally for backward compatibility
+_G.Settings = Settings
+Settings:LoadAll()
 
 
 
@@ -236,12 +369,10 @@ IB_SAFE(function() if World1 then
 			"Vice Admiral",
 			"Saber Expert",
 			"Warden",
-			"Chief Warden",
-			"Swan",
-			"Magma Admiral",
+			"Magma General",
 			"Fishman Lord",
-			"Wysper",
-			"Thunder God",
+			"Sky Warlord",
+			"Lightning God",
 			"Cyborg",
 			"Ice Admiral",
 			"Greybeard",
@@ -440,7 +571,7 @@ IB_SAFE(function() G.Alive = function(I)
 	end;
 end, 397)
 IB_SAFE(function() G.Pos = function(I, e)
-		return (Root.Position - mode.Position).Magnitude <= e;
+		return (Root.Position - I.Position).Magnitude <= e;
 	end;
 end, 404)
 IB_SAFE(function() G.Dist = function(I, e)
@@ -682,7 +813,7 @@ end, 616)
 
 
 
-local function FarmAtivo()
+local function FarmAtivoRaw()
 
     if _G.FarmPriorityElf or _G.FarmElfLevelCustom then
         return true
@@ -703,6 +834,14 @@ local function FarmAtivo()
         _G.AutoTyrant or
         _G.SailBoat_Hydra or _G.WardenBoss or _G.AutoFactory or _G.HighestMirage or _G.HCM or _G.PGB or _G.Leviathan1 or _G.UPGDrago or _G.Complete_Trials or _G.TpDrago_Prehis or _G.BuyDrago or _G.AutoFireFlowers or _G.DT_Uzoth or _G.AutoBerry or _G.Prehis_Find or _G.Prehis_Skills or _G.Prehis_DB or _G.Prehis_DE or _G.FarmBlazeEM or _G.Dojoo or _G.CollectPresent or _G.AutoLawKak or _G.TpLab or _G.AutoPhoenixF or _G.AutoFarmChest or _G.AutoHytHallow or _G.LongsWord or _G.BlackSpikey or _G.AutoHolyTorch or _G.TrainDrago or _G.AutoSaber or _G.FarmMastery_Dev or _G.CitizenQuest or _G.AutoEctoplasm or _G.KeysRen or _G.Auto_Rainbow_Haki or _G.obsFarm or _G.AutoBigmom or _G.Doughv2 or _G.AuraBoss or _G.Raiding or _G.Auto_Cavender or _G.TpPly or _G.Bartilo_Quest or _G.FarmEliteHunt or _G.AutoZou or _G.AutoFarm_Bone or (getgenv()).AutoMaterial or _G.CraftVM or _G.FrozenTP or _G.TPDoor or _G.AcientOne or _G.AutoFarmNear or _G.AutoRaidCastle or _G.DarkBladev3 or _G.AutoFarmRaid or _G.Auto_Cake_Prince or _G.Addealer or _G.TPNpc or _G.TwinHook or _G.FindMirage or _G.FarmChestM or _G.Shark or _G.TerrorShark or _G.Piranha or _G.MobCrew or _G.SeaBeast1 or _G.FishBoat or _G.Auto or _G.AutoPoleV2 or _G.Auto_SuperHuman or _G.AutoDeathStep or _G.Auto_SharkMan_Karate or _G.Auto_Electric_Claw or _G.AutoDragonTalon or _G.Auto_Def_DarkCoat or _G.Auto_God_Human or _G.Auto_Tushita or _G.AutoMatSoul or _G.AutoKenVTWO or _G.AutoSerpentBow or _G.AutoFMon or _G.Auto_Soul_Guitar or _G.TPGEAR or _G.AutoSaw or _G.AutoTridentW2 or _G.Auto_StartRaid or _G.AutoEvoRace or _G.AutoGetQuestBounty or _G.MarinesCoat or _G.TravelDres or _G.Defeating or _G.DummyMan or _G.Auto_Yama or _G.Auto_SwanGG or _G.SwanCoat or _G.AutoEcBoss or _G.Auto_Mink or _G.Auto_Human or _G.Auto_Skypiea or _G.Auto_Fish or _G.CDK_TS or _G.CDK_YM or _G.CDK or _G.AutoFarmGodChalice or _G.AutoFistDarkness or _G.AutoMiror or _G.Teleport or _G.AutoKilo or _G.AutoGetUsoap or _G.Praying or _G.TryLucky or _G.AutoColShad or _G.AutoUnHaki or _G.Auto_DonAcces or _G.AutoRipIngay or _G.DragoV3 or _G.DragoV1 or _G.SailBoats or NextIs or _G.FarmGodChalice or _G.IceBossRen or senth or senth2 or _G.Lvthan or _G.beasthunter or _G.DangerLV or _G.Relic123 or _G.tweenKitsune or _G.Collect_Ember or _G.AutofindKitIs or _G.snaguine or _G.TwFruits or _G.tweenKitShrine or _G.Tp_LgS or _G.Tp_MasterA or _G.tweenShrine or _G.FarmMastery_G or _G.FarmMastery_S
     )
+end
+local _FarmAtivoCache, _FarmAtivoAt = false, 0
+local function FarmAtivo()
+    local now = os.clock()
+    if now - _FarmAtivoAt < 0.1 then return _FarmAtivoCache end
+    _FarmAtivoAt = now
+    _FarmAtivoCache = FarmAtivoRaw()
+    return _FarmAtivoCache
 end
 
 
@@ -747,39 +886,50 @@ IB_SAFE(function() BringEnemy = function()
 
     pcall(function()  
         sethiddenproperty(plr, "SimulationRadius", math.huge)  
-    end)  
+    end)
 
     local targetPos = PosMon or hrp.Position  
     local enemies = workspace.Enemies:GetChildren()  
-    local count = 0  
+    local count = 0
+    local targetName = Mon or ""
 
-    for _, mob in ipairs(enemies) do  
-        if count >= _G.MaxBringMobs then break end  
+    for _, mob in ipairs(enemies) do
+        if count >= _G.MaxBringMobs then break end
 
-        local hum = mob:FindFirstChild("Humanoid")  
-        local root = mob:FindFirstChild("HumanoidRootPart")  
+        local hum = mob:FindFirstChild("Humanoid")
+        local root = mob:FindFirstChild("HumanoidRootPart")
 
-        if hum and root and hum.Health > 0 and not IsRaidMob(mob) then  
-            local dist = (root.Position - targetPos).Magnitude  
+        if hum and root and hum.Health > 0 and not IsRaidMob(mob) then
+            local dist = (root.Position - targetPos).Magnitude
+            local shouldBring = false
+            if _G.BringMobsMode == "All" then
+                shouldBring = true
+            elseif _G.BringMobsMode == "SameName" then
+                shouldBring = (mob.Name == targetName)
+            elseif _G.BringMobsMode == "SameLevel" then
+                local mobLevel = mob:FindFirstChild("Level") or (mob:GetAttribute("Level"))
+                local targetLevel = game.Players.LocalPlayer.Data.Level.Value
+                shouldBring = (mobLevel and mobLevel == targetLevel)
+            end
+            
+            if shouldBring and dist <= _G.BringRange and not root:GetAttribute("Tweening") then
+                count += 1
+                root:SetAttribute("Tweening", true)
 
-            if dist <= _G.BringRange and not root:GetAttribute("Tweening") then  
-                count += 1  
-                root:SetAttribute("Tweening", true)  
+                local tween = TweenService:Create(
+                    root,
+                    TweenInfoBring,
+                    { CFrame = CFrame.new(targetPos) }
+                )
 
-                local tween = TweenService:Create(  
-                    root,  
-                    TweenInfoBring,  
-                    { CFrame = CFrame.new(targetPos) }  
-                )  
-
-                tween:Play()  
-                tween.Completed:Once(function()  
-                    if root then  
-                        root:SetAttribute("Tweening", false)  
-                    end  
-                end)  
-            end  
-        end  
+                tween:Play()
+                tween.Completed:Once(function()
+                    if root then
+                        root:SetAttribute("Tweening", false)
+                    end
+                end)
+            end
+        end
     end
 end
 end, 680)
@@ -1031,15 +1181,57 @@ IB_SAFE(function() UpdStFruit = function()
 		end;
 	end;
 end, 946)
+IB_SAFE(function()
+    IB_FRUIT_NAMES = IB_FRUIT_NAMES or (function()
+        local t = {}
+        for _, n in ipairs({
+            -- current fruits
+            "Rocket", "Spin", "Blade", "Spring", "Bomb", "Smoke", "Spike",
+            "Flame", "Falcon", "Ice", "Sand", "Dark", "Diamond", "Light",
+            "Rubber", "Barrier", "Magma", "Door", "Buddha", "Love",
+            "Spider", "Sound", "Phoenix", "Portal", "Rumble", "Pain",
+            "Blizzard", "Gravity", "Mammoth", "T-Rex", "Dough", "Shadow",
+            "Venom", "Control", "Spirit", "Gas", "Leopard", "Yeti",
+            "Kitsune", "Dragon", "Creation",
+            -- older / alternate names still seen in some servers
+            "Eagle", "Ghost", "Lightning", "Quake",
+        }) do
+            t[n] = true
+            t[n .. "-" .. n] = true
+        end
+        return t
+    end)()
+
+    -- One shared fruit test so collection, notification and auto-tween all agree.
+    function IB_IsFruitTool(obj)
+        if not obj or typeof(obj) ~= "Instance" then return false end
+        if not obj:IsA("Tool") or not obj.Parent then return false end
+        if not obj:FindFirstChild("Handle") then return false end
+        if obj:GetAttribute("OriginalName") then return true end
+        if obj:FindFirstChild("EatRemote") then return true end
+        if obj.ToolTip == "Blox Fruit" then return true end
+        local name = tostring(obj.Name)
+        if name:lower():find("fruit") then return true end
+        return IB_FRUIT_NAMES[name] == true
+    end
+end, 953)
+
 IB_SAFE(function() collectFruits = function(I)
-		if I then
-			local I = plr.Character;
-			for e, K in pairs(workspace:GetChildren()) do
-				if string.find(K.Name, "Fruit") then
-					K.Handle.CFrame = I.HumanoidRootPart.CFrame;
-				end;
-			end;
-		end;
+		if not I then return end
+		local char = plr.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp then return end
+		local function sweep(folder)
+			if not folder then return end
+			for _, obj in ipairs(folder:GetChildren()) do
+				if IB_IsFruitTool(obj) then
+					local handle = obj:FindFirstChild("Handle")
+					if handle then pcall(function() handle.CFrame = hrp.CFrame end) end
+				end
+			end
+		end
+		sweep(workspace)
+		sweep(workspace:FindFirstChild("Fruits"))
 	end;
 end, 954)
 IB_SAFE(function() Getmoon = function()
@@ -1081,10 +1273,27 @@ IB_SAFE(function() GetBP = function(I)
 		return plr.Backpack:FindFirstChild(I) or plr.Character:FindFirstChild(I);
 	end;
 end, 997)
+IB_SAFE(function()
+    local cache, cacheAt = nil, 0
+    function IB_GetInventory()
+        local now = os.clock()
+        if cache and now - cacheAt < 2 then return cache end
+        local ok, inv = pcall(function()
+            return replicated.Remotes.CommF_:InvokeServer("getInventory")
+        end)
+        if ok and type(inv) == "table" then
+            cache, cacheAt = inv, now
+        end
+        return cache or {}
+    end
+end, 999)
+
 IB_SAFE(function() GetIn = function(I)
-		for e, K in pairs(replicated.Remotes.CommF_:InvokeServer("getInventory")) do
+		local char = plr.Character
+		local bp = plr.Backpack
+		for e, K in pairs(IB_GetInventory()) do
 			if type(K) == "table" then
-				if K.Name == I or plr.Character:FindFirstChild(I) or plr.Backpack:FindFirstChild(I) then
+				if K.Name == I or (char and char:FindFirstChild(I)) or (bp and bp:FindFirstChild(I)) then
 					return true;
 				end;
 			end;
@@ -1093,7 +1302,7 @@ IB_SAFE(function() GetIn = function(I)
 	end;
 end, 1000)
 IB_SAFE(function() GetM = function(I)
-		for e, K in pairs(replicated.Remotes.CommF_:InvokeServer("getInventory")) do
+		for e, K in pairs(IB_GetInventory()) do
 			if type(K) == "table" then
 				if K.Type == "Material" then
 					if K.Name == I then
@@ -1106,10 +1315,12 @@ IB_SAFE(function() GetM = function(I)
 	end;
 end, 1010)
 IB_SAFE(function() GetWP = function(I)
-		for e, K in pairs(replicated.Remotes.CommF_:InvokeServer("getInventory")) do
+		local char = plr.Character
+		local bp = plr.Backpack
+		for e, K in pairs(IB_GetInventory()) do
 			if type(K) == "table" then
 				if K.Type == "Sword" then
-					if K.Name == I or plr.Character:FindFirstChild(I) or plr.Backpack:FindFirstChild(I) then
+					if K.Name == I or (char and char:FindFirstChild(I)) or (bp and bp:FindFirstChild(I)) then
 						return true;
 					end;
 				end;
@@ -1214,24 +1425,48 @@ IB_SAFE(function()
         end
     end)
 end, 1033)
-IB_SAFE(function() getInfinity_Ability = function(I, e)
-		if not Root then
-			return;
-		end;
-		if I == "Soru" then
-			IB_InfSoru()
-		elseif I == "Energy" and e then
-			plr.Character.Energy.Changed:connect(function()
-				if e then
-					plr.Character.Energy.Value = Energy;
-				end;
-			end);
-		elseif I == "Observation" and e then
-			local I = plr.VisionRadius;
-			I.Value = math.huge;
-		end;
-	end;
+IB_SAFE(function()
+    _G.infEnergy = GetSetting("infEnergy_Save", false)
+    _G.InfiniteObRange = GetSetting("InfiniteObRange_Save", false)
+    IB_VisOrig = nil
+
+    -- one persistent loop, started once: no more a new .Changed connection every toggle
+    task.spawn(function()
+        while task.wait(0.5) do
+            local char = plr.Character
+            if _G.infEnergy and char then
+                local en = char:FindFirstChild("Energy")
+                if en and en.Value ~= Energy then
+                    pcall(function() en.Value = Energy end)
+                end
+            end
+            if _G.InfiniteObRange then
+                local vis = plr:FindFirstChild("VisionRadius")
+                if vis and vis.Value ~= math.huge then vis.Value = math.huge end
+            end
+        end
+    end)
+
+    function getInfinity_Ability(I, e)
+        if I == "Soru" then
+            if e then IB_InfSoru() end
+        elseif I == "Energy" then
+            _G.infEnergy = e and true or false
+        elseif I == "Observation" then
+            local vis = plr:FindFirstChild("VisionRadius")
+            if vis then
+                if e then
+                    if IB_VisOrig == nil then IB_VisOrig = vis.Value end
+                    vis.Value = math.huge
+                else
+                    vis.Value = IB_VisOrig or 300
+                    IB_VisOrig = nil
+                end
+            end
+        end
+    end
 end, 1034)
+
 IB_SAFE(function() Hop = function()
 		pcall(function()
 			for I = math.random(1, math.random(40, 75)), 100, 1 do
@@ -1267,124 +1502,333 @@ IB_SAFE(function() if M and M ~= C then
 end;
 end, 1085)
 
-IB_SAFE(function() task.spawn(function()
-	while task.wait() do
-		if C and C.Parent == workspace then
-			if shouldTween then
-				(getgenv()).OnFarm = true;
-			else
-				(getgenv()).OnFarm = false;
-			end;
-		else
-			(getgenv()).OnFarm = false;
-		end;
-	end;
-end);
-end, 1089)
+-- ===== QoL: unified smooth tween movement =====
+IB_SAFE(function()
+    local g = getgenv()
+    g.TweenSpeedFar = tonumber(GetSetting("TweenSpeedFar_Save", 170)) or 170
+    g.TweenSpeedNear = tonumber(GetSetting("TweenSpeedNear_Save", 900)) or 900
+    g.SmoothTween = GetSetting("SmoothTween_Save", true)
+    g.TweenEasing = GetSetting("TweenEasing_Save", "Linear")
 
-IB_SAFE(function() task.spawn(function()
-	local I = game.Players.LocalPlayer;
-	repeat task.wait() until I.Character and I.Character.PrimaryPart;
+    local EASE_STYLES = {
+        Linear = Enum.EasingStyle.Linear,
+        Sine = Enum.EasingStyle.Sine,
+        Quad = Enum.EasingStyle.Quad,
+        Cubic = Enum.EasingStyle.Cubic,
+        Quint = Enum.EasingStyle.Quint,
+    }
 
-	C.CFrame = I.Character.PrimaryPart.CFrame;
+    local IB_Move = { active = false, tween = nil, goal = nil, duration = 0 }
+    g.IB_Move = IB_Move
 
-	while task.wait() do
-		pcall(function()
-			if (getgenv()).OnFarm then
-				if C and C.Parent == workspace then
-					local e = I.Character and I.Character.PrimaryPart;
-					if e and (e.Position - C.Position).Magnitude <= 200 then
-						e.CFrame = C.CFrame;
-					else
-						C.CFrame = e.CFrame;
-					end;
-				end;
+    local function stopMoveTween()
+        if IB_Move.tween then
+            pcall(function() IB_Move.tween:Cancel() end)
+        end
+        IB_Move.tween = nil
+        IB_Move.goal = nil
+        IB_Move.active = false
+    end
+    g.IB_CancelMove = stopMoveTween
 
-				local e = I.Character;
-				if e then
-					for _, v in pairs(e:GetChildren()) do
-						if v:IsA("BasePart") and v.CanCollide then
-							v.CanCollide = false;
-						end;
-					end;
-				end;
+    _tp = function(target)
+        if not target then return end
+        local char = plr.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        if not C or not C.Parent then
+            pcall(function() hrp.CFrame = target end)
+            return
+        end
 
-			else
-				local e = I.Character;
-				if e then
-					for _, v in pairs(e:GetChildren()) do
-						if v:IsA("BasePart") and not v.CanCollide then
-							v.CanCollide = true;
-						end;
-					end;
-				end;
-			end;
-		end);
-	end;
-end);
-end, 1103)
+        -- while a fruit run is active, ignore movement requests from farm loops
+        if g.FruitGoing and not g.IB_AllowTp then return end
 
+        -- already heading to (almost) this exact point: don't cancel/restart the tween
+        if IB_Move.active and IB_Move.goal and (target.Position - IB_Move.goal.Position).Magnitude < 2 then
+            return
+        end
 
+        stopMoveTween()
+        shouldTween = true
+        g.OnFarm = false
 
+        if hrp.Anchored then
+            hrp.Anchored = false
+            task.wait()
+        end
 
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Sit then
+            C.CFrame = CFrame.new(hrp.Position.X, target.Y, hrp.Position.Z)
+        else
+            C.CFrame = hrp.CFrame
+        end
 
+        local dist = (target.Position - hrp.Position).Magnitude
+        local speed
+        if dist <= 90 then
+            speed = tonumber(g.TweenSpeedNear) or 900
+        else
+            speed = tonumber(g.TweenSpeedFar) or 170
+        end
+        if speed < 1 then speed = 1 end
 
-IB_SAFE(function() getgenv().TweenSpeedFar = 300
+        local duration = math.clamp(dist / speed, 0.03, 30)
+        local style = EASE_STYLES[g.TweenEasing] or Enum.EasingStyle.Linear
+        local direction = g.SmoothTween and Enum.EasingDirection.InOut or Enum.EasingDirection.Out
+        local info = TweenInfo.new(duration, style, direction)
+
+        local tw = TweenService:Create(C, info, { CFrame = target })
+        IB_Move.active = true
+        IB_Move.tween = tw
+        IB_Move.goal = target
+        IB_Move.duration = duration
+
+        tw:Play()
+        tw.Completed:Once(function()
+            if IB_Move.tween == tw then
+                IB_Move.tween = nil
+                IB_Move.goal = nil
+                IB_Move.active = false
+            end
+        end)
+    end
+
+    -- one RenderStepped loop replaces the two old task.wait() loops. Copying C exactly
+    -- removes the 200-stud snap and the per-frame stutter, and it works while farming or not.
+    local RunService = game:GetService("RunService")
+    task.spawn(function()
+        repeat task.wait() until plr.Character and plr.Character.PrimaryPart
+        if C and C.Parent then C.CFrame = plr.Character.PrimaryPart.CFrame end
+    end)
+
+    -- keep the tween target on the character after a respawn so it never flies back to the death spot
+    plr.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        if IB_Move.active then return end
+        local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+        if hrp and C and C.Parent then C.CFrame = hrp.CFrame end
+    end)
+
+    local nextNoClip = 0
+    RunService.RenderStepped:Connect(function()
+        local char = plr.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        local moving = IB_Move.active or shouldTween or g.FruitGoing == true
+        g.OnFarm = moving
+        if moving then
+            -- cheap noclip while moving (was done every frame before); keeps the tween from snagging on walls
+            local now = os.clock()
+            if now >= nextNoClip then
+                nextNoClip = now + 0.3
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") and part.CanCollide then
+                        part.CanCollide = false
+                    end
+                end
+            end
+            if C and C.Parent then
+                if (C.Position - hrp.Position).Magnitude > 500 then
+                    C.CFrame = hrp.CFrame
+                end
+                hrp.CFrame = C.CFrame
+            end
+        end
+    end)
 end, 1149)
-IB_SAFE(function() getgenv().TweenSpeedNear = 900
-end, 1150)  -- Velocidade Boost (Perto <= 90 studs)
 
-IB_SAFE(function() _tp = function(I)
-local e = plr.Character;
-if not e or not e:FindFirstChild("HumanoidRootPart") then
-return;
-end;
+-- ===== QoL: Auto Tween to Fruit =====
+-- Rewritten so it works even when no farm mode is selected, restores its saved state,
+-- tracks fruits without scanning the whole workspace, and survives respawns.
+IB_SAFE(function()
+    local g = getgenv()
+    g.AutoFruit = GetSetting("AutoFruit_Save", false)
+    g.FruitOnlyFarm = GetSetting("FruitOnlyFarm_Save", false)
+    g.FruitNotify = GetSetting("FruitNotify_Save", true)
+    g.FruitRange = tonumber(GetSetting("FruitRange_Save", 6000)) or 6000
+    g.FruitGoing = false
+    g.FruitTweenActive = false
+    g.IB_AllowTp = false
+    g.FruitTarget = nil
+    g.NotifiedFruits = setmetatable({}, { __mode = "k" })
 
-local HRP = e.HumanoidRootPart;  
+    -- weak-key set: destroyed fruit instances disappear instead of leaking forever
+    local liveFruits = setmetatable({}, { __mode = "k" })
+    -- fruits that could not be reached get a short cooldown instead of retrying forever
+    local failedAt = setmetatable({}, { __mode = "k" })
 
+    local function track(obj)
+        if IB_IsFruitTool(obj) then
+            liveFruits[obj] = true
+            if not g.NotifiedFruits[obj] then
+                g.NotifiedFruits[obj] = true
+                if g.FruitNotify then
+                    pcall(function()
+                        game.StarterGui:SetCore("SendNotification", {
+                            Title = "Fruit Spawned!",
+                            Text = tostring(obj.Name) .. " has spawned in the server!",
+                            Duration = 8,
+                        })
+                    end)
+                end
+            end
+        end
+    end
 
-shouldTween = true  
-getgenv().OnFarm = false  
+    local function rebuild()
+        for obj in pairs(liveFruits) do
+            if not obj.Parent then liveFruits[obj] = nil end
+        end
+        for _, obj in ipairs(workspace:GetChildren()) do
+            if IB_IsFruitTool(obj) then liveFruits[obj] = true end
+        end
+        local folder = workspace:FindFirstChild("Fruits")
+        if folder then
+            for _, obj in ipairs(folder:GetChildren()) do
+                if IB_IsFruitTool(obj) then liveFruits[obj] = true end
+            end
+        end
+    end
 
+    local function nearestFruit()
+        local char = plr.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return nil end
+        local best, bestDist = nil, tonumber(g.FruitRange) or 6000
+        local now = os.clock()
+        for obj in pairs(liveFruits) do
+            if obj.Parent and IB_IsFruitTool(obj) then
+                local handle = obj:FindFirstChild("Handle")
+                local cool = failedAt[obj]
+                if handle and (not cool or now >= cool) then
+                    local d = (handle.Position - hrp.Position).Magnitude
+                    if d < bestDist then best, bestDist = obj, d end
+                end
+            else
+                liveFruits[obj] = nil
+            end
+        end
+        return best, bestDist
+    end
 
-if HRP.Anchored then  
-	HRP.Anchored = false  
-	task.wait()  
-end  
+    local function collectOne()
+        if g.FruitGoing or not g.AutoFruit then return end
+        if g.FruitOnlyFarm and not FarmAtivo() then return end
+        local obj, dist = nearestFruit()
+        if not obj then return end
+        local handle = obj:FindFirstChild("Handle")
+        if not handle then return end
 
-local dist = (I.Position - HRP.Position).Magnitude  
+        g.FruitGoing = true
+        g.FruitTweenActive = true
+        g.FruitTarget = obj
+        g.IB_AllowTp = true
+        pcall(function() _tp(handle.CFrame) end)
+        g.IB_AllowTp = false
 
+        local speed = tonumber(g.TweenSpeedFar) or 170
+        if speed < 1 then speed = 1 end
+        local deadline = os.clock() + math.clamp((dist or 0) / speed + 6, 6, 25)
 
+        local char, hrp
+        local lastBest, lastProgress = math.huge, os.clock()
+        local reached = false
+        while g.FruitGoing and obj.Parent and os.clock() < deadline do
+            task.wait(0.1)
+            char = plr.Character
+            hrp = char and char:FindFirstChild("HumanoidRootPart")
+            handle = obj:FindFirstChild("Handle")
+            if not (hrp and handle) then break end
+            local d = (handle.Position - hrp.Position).Magnitude
+            if d <= 20 then
+                reached = true
+                -- land exactly on the fruit so the game's touch pickup triggers
+                pcall(function()
+                    if C and C.Parent then C.CFrame = handle.CFrame end
+                    hrp.CFrame = handle.CFrame
+                end)
+                task.wait(0.3)
+                break
+            end
+            if d < lastBest - 3 then
+                lastBest = d
+                lastProgress = os.clock()
+            elseif os.clock() - lastProgress > 4 then
+                break -- no progress: unreachable / stuck, give up instead of freezing farming
+            end
+            if not g.AutoFruit then break end
+        end
+        if not reached then
+            pcall(function() if g.IB_CancelMove then g.IB_CancelMove() end end)
+        end
+        if obj.Parent then
+            task.wait(0.25)
+            local h = obj:FindFirstChild("Handle")
+            local hrpNow = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+            if g.AutoFruit and h and hrpNow and (h.Position - hrpNow.Position).Magnitude > 25 then
+                failedAt[obj] = os.clock() + 10
+            end
+        end
 
+        g.FruitGoing = false
+        g.FruitTweenActive = false
+        g.FruitTarget = nil
+        g.IB_AllowTp = false
+    end
 
+    g.IB_FruitCollectNow = collectOne
 
-local speed = dist <= 90 and (getgenv().TweenSpeedNear or 900) or (getgenv().TweenSpeedFar or 300)
+    -- mark fruits that are already on the ground so they are not announced on startup
+    task.spawn(function()
+        task.wait(2)
+        rebuild()
+        for _, folder in ipairs({ workspace, workspace:FindFirstChild("Fruits") }) do
+            if folder then
+                for _, obj in ipairs(folder:GetChildren()) do
+                    if IB_IsFruitTool(obj) then g.NotifiedFruits[obj] = true end
+                end
+            end
+        end
+        while true do
+            pcall(collectOne)
+            task.wait(g.AutoFruit and 0.4 or 1.5)
+        end
+    end)
 
-local info = TweenInfo.new(dist / speed, Enum.EasingStyle.Linear)  
-local tween = game:GetService("TweenService"):Create(C, info, { CFrame = I })  
+    local queued = false
+    local function queueCollect()
+        if queued then return end
+        queued = true
+        task.delay(0.15, function()
+            queued = false
+            pcall(collectOne)
+        end)
+    end
 
+    local function onFruit(obj)
+        if IB_IsFruitTool(obj) then
+            track(obj)
+            queueCollect()
+        end
+    end
 
-if e.Humanoid.Sit == true then  
-	C.CFrame = CFrame.new(C.Position.X, I.Y, C.Position.Z)  
-end  
+    workspace.ChildAdded:Connect(onFruit)
+    workspace.ChildRemoved:Connect(function(obj) liveFruits[obj] = nil end)
+    local extra = workspace:FindFirstChild("Fruits")
+    if extra then
+        extra.ChildAdded:Connect(onFruit)
+        extra.ChildRemoved:Connect(function(obj) liveFruits[obj] = nil end)
+    end
 
-tween:Play()  
-
-
-task.spawn(function()  
-	while tween.PlaybackState == Enum.PlaybackState.Playing do  
-		if not shouldTween then  
-			tween:Cancel()  
-			break  
-		end  
-		task.wait(.1)  
-	end  
-
-	getgenv().OnFarm = true  
-end)
-
-end
-end, 1152)
+    -- slow rescan catches fruits that were re-parented or that appeared before the events were bound
+    task.spawn(function()
+        while task.wait(5) do
+            pcall(rebuild)
+        end
+    end)
+end, 1150)
 
 IB_SAFE(function() TeleportToTarget = function(I)
 _tp(I)
@@ -1419,34 +1863,35 @@ function BTP(I)
 		task.wait(.5);
 	until (I.Position - K.Position).Magnitude <= 2000;
 end;
-IB_SAFE(function() spawn(function()
-	while task.wait() do
+IB_SAFE(function() task.spawn(function()
+	while task.wait(0.15) do
 		pcall(function()
+			local char = plr.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if not hrp then return end
 			if _G.SailBoat_Hydra or _G.WardenBoss or _G.AutoFactory or _G.HighestMirage or _G.HCM or _G.PGB or _G.Leviathan1 or _G.UPGDrago or _G.Complete_Trials or _G.TpDrago_Prehis or _G.BuyDrago or _G.AutoFireFlowers or _G.DT_Uzoth or _G.AutoBerry or _G.Prehis_Find or _G.Prehis_Skills or _G.Prehis_DB or _G.Prehis_DE or _G.FarmBlazeEM or _G.Dojoo or _G.CollectPresent or _G.AutoLawKak or _G.TpLab or _G.AutoPhoenixF or _G.AutoFarmChest or _G.AutoHytHallow or _G.LongsWord or _G.BlackSpikey or _G.AutoHolyTorch or _G.TrainDrago or _G.AutoSaber or _G.FarmMastery_Dev or _G.CitizenQuest or _G.AutoEctoplasm or _G.KeysRen or _G.Auto_Rainbow_Haki or _G.obsFarm or _G.AutoBigmom or _G.Doughv2 or _G.AuraBoss or _G.Raiding or _G.Auto_Cavender or _G.TpPly or _G.Bartilo_Quest or _G.FarmEliteHunt or _G.AutoZou or _G.AutoFarm_Bone or (getgenv()).AutoMaterial or _G.CraftVM or _G.FrozenTP or _G.TPDoor or _G.AcientOne or _G.AutoFarmNear or _G.AutoRaidCastle or _G.DarkBladev3 or _G.AutoFarmRaid or _G.Auto_Cake_Prince or _G.Addealer or _G.TPNpc or _G.TwinHook or _G.FindMirage or _G.FarmChestM or _G.Shark or _G.TerrorShark or _G.Piranha or _G.MobCrew or _G.SeaBeast1 or _G.FishBoat or _G.Auto or _G.AutoPoleV2 or _G.Auto_SuperHuman or _G.AutoDeathStep or _G.Auto_SharkMan_Karate or _G.Auto_Electric_Claw or _G.AutoDragonTalon or _G.Auto_Def_DarkCoat or _G.Auto_God_Human or _G.Auto_Tushita or _G.AutoMatSoul or _G.AutoKenVTWO or _G.AutoSerpentBow or _G.AutoFMon or _G.Auto_Soul_Guitar or _G.TPGEAR or _G.AutoSaw or _G.AutoTridentW2 or _G.Auto_StartRaid or _G.AutoEvoRace or _G.AutoGetQuestBounty or _G.MarinesCoat or _G.TravelDres or _G.Defeating or _G.DummyMan or _G.Auto_Yama or _G.Auto_SwanGG or _G.SwanCoat or _G.AutoEcBoss or _G.Auto_Mink or _G.Auto_Human or _G.Auto_Skypiea or _G.Auto_Fish or _G.CDK_TS or _G.CDK_YM or _G.CDK or _G.AutoFarmGodChalice or _G.AutoFistDarkness or _G.AutoMiror or _G.Teleport or _G.AutoKilo or _G.AutoGetUsoap or _G.Praying or _G.TryLucky or _G.AutoColShad or _G.AutoUnHaki or _G.Auto_DonAcces or _G.AutoRipIngay or _G.DragoV3 or _G.DragoV1 or _G.SailBoats or NextIs or _G.FarmGodChalice or _G.IceBossRen or senth or senth2 or _G.Lvthan or _G.beasthunter or _G.DangerLV or _G.Relic123 or _G.tweenKitsune or _G.Collect_Ember or _G.AutofindKitIs or _G.snaguine or _G.TwFruits or _G.tweenKitShrine or _G.Tp_LgS or _G.Tp_MasterA or _G.tweenShrine or _G.FarmMastery_G or _G.FarmMastery_S then
 				shouldTween = true;
-				if not plr.Character.HumanoidRootPart:FindFirstChild("BodyClip") then
-					local I = Instance.new("BodyVelocity");
-					I.Name = "BodyClip";
-					I.Parent = plr.Character.HumanoidRootPart;
-					I.MaxForce = Vector3.new(100000, 100000, 100000);
-					I.Velocity = Vector3.new(0, 0, 0);
+				if not hrp:FindFirstChild("BodyClip") then
+					local bv = Instance.new("BodyVelocity");
+					bv.Name = "BodyClip";
+					bv.Parent = hrp;
+					bv.MaxForce = Vector3.new(100000, 100000, 100000);
+					bv.Velocity = Vector3.new(0, 0, 0);
 				end;
-				if tick() - (IB_NC or 0) > 0.05 then
+				if tick() - (IB_NC or 0) > 0.25 then
 					IB_NC = tick()
-					for I, e in pairs(plr.Character:GetDescendants()) do
-						if e:IsA("BasePart") and e.CanCollide then
-							e.CanCollide = false;
+					for _, part in ipairs(char:GetDescendants()) do
+						if part:IsA("BasePart") and part.CanCollide then
+							part.CanCollide = false;
 						end;
 					end;
 				end;
 			else
 				shouldTween = false;
-				if plr.Character.HumanoidRootPart:FindFirstChild("BodyClip") then
-					(plr.Character.HumanoidRootPart:FindFirstChild("BodyClip")):Destroy();
-				end;
-				if plr.Character:FindFirstChild("highlight") then
-					(plr.Character:FindFirstChild("highlight")):Destroy();
-				end;
+				local bc = hrp:FindFirstChild("BodyClip");
+				if bc then bc:Destroy() end;
+				local hl = char:FindFirstChild("highlight");
+				if hl then hl:Destroy() end;
 			end;
 		end);
 	end;
@@ -1493,42 +1938,30 @@ IB_SAFE(function() QuestB = function()
 				Qdata = 1;
 				PosB = CFrame.new(5278.04932, 2.15167475, 944.101929, .220546961, -4.49946401e-06, .975376427, -1.95412576e-05, 1, 9.03162072e-06, -0.975376427, -2.10519756e-05, .220546961);
 				PosQBoss = CFrame.new(5191.86133, 2.84020686, 686.438721, -0.731384635, 0, .681965172, 0, 1, 0, -0.681965172, 0, -0.731384635);
-			elseif _G.FindBoss == "Chief Warden" then
-				bMon = "Chief Warden";
-				Qname = "ImpelQuest";
-				Qdata = 2;
-				PosB = CFrame.new(5206.92578, .997753382, 814.976746, .342041343, -0.00062915677, .939684749, .00191645394, .999998152, -2.80422337e-05, -0.939682961, .00181045406, .342041939);
-				PosQBoss = CFrame.new(5191.86133, 2.84020686, 686.438721, -0.731384635, 0, .681965172, 0, 1, 0, -0.681965172, 0, -0.731384635);
-			elseif _G.FindBoss == "Swan" then
-				bMon = "Swan";
-				Qname = "ImpelQuest";
-				Qdata = 3;
-				PosB = CFrame.new(5325.09619, 7.03906584, 719.570679, -0.309060812, 0, .951042235, 0, 1, 0, -0.951042235, 0, -0.309060812);
-				PosQBoss = CFrame.new(5191.86133, 2.84020686, 686.438721, -0.731384635, 0, .681965172, 0, 1, 0, -0.681965172, 0, -0.731384635);
-			elseif _G.FindBoss == "Magma Admiral" then
-				bMon = "Magma Admiral";
-				Qname = "MagmaQuest";
-				Qdata = 3;
-				PosQBoss = CFrame.new(-5314.6220703125, 12.262420654297, 8517.279296875);
-				PosB = CFrame.new(-5765.8969726563, 82.92064666748, 8718.3046875);
+		elseif _G.FindBoss == "Magma General" then
+			bMon = "Magma General";
+			Qname = "MagmaQuest";
+			Qdata = 3;
+			PosQBoss = CFrame.new(-5314.6220703125, 12.262420654297, 8517.279296875);
+			PosB = CFrame.new(-5765.8969726563, 82.92064666748, 8718.3046875);
 			elseif _G.FindBoss == "Fishman Lord" then
 				bMon = "Fishman Lord";
 				Qname = "FishmanQuest";
 				Qdata = 3;
 				PosQBoss = CFrame.new(61122.65234375, 18.497442245483, 1569.3997802734);
 				PosB = CFrame.new(61260.15234375, 30.950881958008, 1193.4329833984);
-			elseif _G.FindBoss == "Wysper" then
-				bMon = "Wysper";
-				Qname = "SkyExp1Quest";
-				Qdata = 3;
-				PosQBoss = CFrame.new(-7861.947265625, 5545.517578125, -379.85974121094);
-				PosB = CFrame.new(-7866.1333007813, 5576.4311523438, -546.74816894531);
-			elseif _G.FindBoss == "Thunder God" then
-				bMon = "Thunder God";
-				Qname = "SkyExp2Quest";
-				Qdata = 3;
-				PosQBoss = CFrame.new(-7903.3828125, 5635.9897460938, -1410.923828125);
-				PosB = CFrame.new(-7994.984375, 5761.025390625, -2088.6479492188);
+		elseif _G.FindBoss == "Sky Warlord" then
+			bMon = "Sky Warlord";
+			Qname = "SkyExp1Quest";
+			Qdata = 3;
+			PosQBoss = CFrame.new(-7861.947265625, 5545.517578125, -379.85974121094);
+			PosB = CFrame.new(-7866.1333007813, 5576.4311523438, -546.74816894531);
+		elseif _G.FindBoss == "Lightning God" then
+			bMon = "Lightning God";
+			Qname = "SkyExp2Quest";
+			Qdata = 3;
+			PosQBoss = CFrame.new(-7903.3828125, 5635.9897460938, -1410.923828125);
+			PosB = CFrame.new(-7994.984375, 5761.025390625, -2088.6479492188);
 			elseif _G.FindBoss == "Cyborg" then
 				bMon = "Cyborg";
 				Qname = "FountainQuest";
@@ -1692,135 +2125,136 @@ IB_SAFE(function() QuestCheck = function()
                 Qdata = 1
                 Qname = "BanditQuest1"
                 NameMon = "Bandit"
-                PosM = CFrame.new(1045.9626464844, 27.002508163452, 1560.8203125)
-                PosQ = CFrame.new(1045.9626464844, 27.002508163452, 1560.8203125)
+                PosM = CFrame.new(1038.5533447266, 41.296249389648, 1576.5098876953)
+                PosQ = CFrame.new(1051.8, 11.0, 1557.7)
             end
         elseif I >= 10 and I <= 14 then
             Mon = "Monkey"
             Qdata = 1
             Qname = "JungleQuest"
             NameMon = "Monkey"
-            PosQ = CFrame.new(-1598.08911, 35.5501175, 153.377838)
-            PosM = CFrame.new(-1448.5180664062, 67.853012084961, 11.465796470642)
+            PosQ = CFrame.new(-1601.6553955078, 36.85213470459, 153.38809204102)
+            PosM = CFrame.new(-1592.6, 27.7, 137.2)
         elseif I >= 15 and I <= 29 then
             Mon = "Gorilla"
             Qdata = 2
             Qname = "JungleQuest"
             NameMon = "Gorilla"
-            PosQ = CFrame.new(-1598.08911, 35.5501175, 153.377838)
-            PosM = CFrame.new(-1129.8836669922, 40.46354675293, -525.42370605469)
+            PosQ = CFrame.new(-1601.6553955078, 36.85213470459, 153.38809204102)
+            PosM = CFrame.new(-1313.4, 18.2, -548.4)
         elseif I >= 30 and I <= 39 then
             Mon = "Pirate"
             Qdata = 1
             Qname = "BuggyQuest1"
             NameMon = "Pirate"
-            PosQ = CFrame.new(-1141.07483, 4.10001802, 3831.5498)
-            PosM = CFrame.new(-1103.5134277344, 13.752052307129, 3896.0910644531)
+            PosQ = CFrame.new(-1140.1761474609, 4.752049446106, 3827.4057617188)
+            PosM = CFrame.new(-1140.6, 22.4, 3975.8)
         elseif I >= 40 and I <= 59 then
             Mon = "Brute"
             Qdata = 2
             Qname = "BuggyQuest1"
             NameMon = "Brute"
-            PosQ = CFrame.new(-1141.07483, 4.10001802, 3831.5498)
-            PosM = CFrame.new(-1140.0837402344, 14.809885025024, 4322.9213867188)
+            PosQ = CFrame.new(-1140.1761474609, 4.752049446106, 3827.4057617188)
+            PosM = CFrame.new(-1203.8, 28.4, 4369.7)
         elseif I >= 60 and I <= 74 then
             Mon = "Desert Bandit"
             Qdata = 1
             Qname = "DesertQuest"
             NameMon = "Desert Bandit"
-            PosQ = CFrame.new(894.488647, 5.14000702, 4392.43359)
-            PosM = CFrame.new(924.7998046875, 6.4486746788025, 4481.5859375)
+            PosQ = CFrame.new(896.51721191406, 6.4384617805481, 4390.1494140625)
+            PosM = CFrame.new(923.7, 7.6, 4514.0)
         elseif I >= 75 and I <= 89 then
             Mon = "Desert Officer"
             Qdata = 2
             Qname = "DesertQuest"
             NameMon = "Desert Officer"
-            PosQ = CFrame.new(894.488647, 5.14000702, 4392.43359)
-            PosM = CFrame.new(1608.2822265625, 8.6142244338989, 4371.0073242188)
+            PosQ = CFrame.new(896.51721191406, 6.4384617805481, 4390.1494140625)
+            PosM = CFrame.new(1572.9, 14.4, 4159.0)
         elseif I >= 90 and I <= 99 then
             Mon = "Snow Bandit"
             Qdata = 1
             Qname = "SnowQuest"
             NameMon = "Snow Bandit"
-            PosQ = CFrame.new(1389.74451, 88.1519318, -1298.90796)
-            PosM = CFrame.new(1354.3479003906, 87.272773742676, -1393.9465332031)
+            PosQ = CFrame.new(1386.8073730469, 87.272789001465, -1298.3576660156)
+            PosM = CFrame.new(1415.5, 78.0, -1435.1)
         elseif I >= 100 and I <= 119 then
             Mon = "Snowman"
             Qdata = 2
             Qname = "SnowQuest"
             NameMon = "Snowman"
-            PosQ = CFrame.new(1389.74451, 88.1519318, -1298.90796)
-            PosM = CFrame.new(1201.6412353515625, 144.57958984375, -1550.0670166015625)
+            PosQ = CFrame.new(1386.8073730469, 87.272789001465, -1298.3576660156)
+            PosM = CFrame.new(1097.7, 162.4, -1467.6)
         elseif I >= 120 and I <= 149 then
             Mon = "Chief Petty Officer"
             Qdata = 1
             Qname = "MarineQuest2"
             NameMon = "Chief Petty Officer"
-            PosQ = CFrame.new(-5039.58643, 27.3500385, 4324.68018)
-            PosM = CFrame.new(-4881.2309570312, 22.652044296265, 4273.7524414062)
+            PosQ = CFrame.new(-5035.49609375, 28.677835464478, 4324.1840820313)
+            PosM = CFrame.new(-4809.4, 12.6, 4302.2)
         elseif I >= 150 and I <= 174 then
             Mon = "Sky Bandit"
             Qdata = 1
             Qname = "SkyQuest"
             NameMon = "Sky Bandit"
-            PosQ = CFrame.new(-4839.53027, 716.368591, -2619.44165)
-            PosM = CFrame.new(-4953.20703125, 295.74420166016, -2899.2290039062)
+            PosQ = CFrame.new(-4842.1372070313, 717.69543457031, -2623.0483398438)
+            PosM = CFrame.new(-5065.6411132813, 280.46365356445, -1018.1865234375)
+            SkyBanditFallback = CFrame.new(-5065.6411132813, 280.46365356445, -1018.1865234375)
         elseif I >= 175 and I <= 189 then
             Mon = "Dark Master"
             Qdata = 2
             Qname = "SkyQuest"
             NameMon = "Dark Master"
-            PosQ = CFrame.new(-4839.53027, 716.368591, -2619.44165)
-            PosM = CFrame.new(-5259.8447265625, 391.39767456055, -2229.0354003906)
+            PosQ = CFrame.new(-4842.1372070313, 717.69543457031, -2623.0483398438)
+            PosM = CFrame.new(-5292.5, 504.9, -350.8)
         elseif I >= 190 and I <= 209 then
             Mon = "Prisoner"
             Qdata = 1
             Qname = "PrisonerQuest"
             NameMon = "Prisoner"
-            PosQ = CFrame.new(5308.93115, 1.65517521, 475.120514)
-            PosM = CFrame.new(5098.9736328125, -0.3204058110714, 474.23733520508)
+            PosQ = CFrame.new(5310.60547, 0.350014925, 474.946594)
+            PosM = CFrame.new(5271.6, 7.1, 467.9)
         elseif I >= 210 and I <= 249 then
             Mon = "Dangerous Prisoner"
             Qdata = 2
             Qname = "PrisonerQuest"
             NameMon = "Dangerous Prisoner"
-            PosQ = CFrame.new(5308.93115, 1.65517521, 475.120514)
-            PosM = CFrame.new(5654.5634765625, 15.633401870728, 866.29919433594)
+            PosQ = CFrame.new(5310.60547, 0.350014925, 474.946594)
+            PosM = CFrame.new(5224.3, 9.1, 997.9)
         elseif I >= 250 and I <= 274 then
             Mon = "Toga Warrior"
             Qdata = 1
             Qname = "ColosseumQuest"
             NameMon = "Toga Warrior"
-            PosQ = CFrame.new(-1580.04663, 6.35000277, -2986.47534)
-            PosM = CFrame.new(-1820.21484375, 51.683856964111, -2740.6650390625)
+            PosQ = CFrame.new(-1342.3, 8.8, -2928.6)
+            PosM = CFrame.new(-1745.1, 10.2, -2705.0)
         elseif I >= 275 and I <= 299 then
             Mon = "Gladiator"
             Qdata = 2
             Qname = "ColosseumQuest"
             NameMon = "Gladiator"
-            PosQ = CFrame.new(-1580.04663, 6.35000277, -2986.47534)
-            PosM = CFrame.new(-1292.8381347656, 56.380882263184, -3339.0314941406)
+            PosQ = CFrame.new(-1577.7890625, 7.4151420593262, -2984.4838867188)
+            PosM = CFrame.new(-1175.4, 11.6, -3213.7)
         elseif I >= 300 and I <= 324 then
             Mon = "Military Soldier"
             Qdata = 1
             Qname = "MagmaQuest"
             NameMon = "Military Soldier"
-            PosQ = CFrame.new(-5313.37012, 10.9500084, 8515.29395)
-            PosM = CFrame.new(-5411.1645507812, 11.081554412842, 8454.29296875)
+            PosQ = CFrame.new(-5316.1157226563, 12.262831687927, 8517.00390625)
+            PosM = CFrame.new(-5468.0, 17.3, 8449.6)
         elseif I >= 325 and I <= 374 then
             Mon = "Military Spy"
             Qdata = 2
             Qname = "MagmaQuest"
             NameMon = "Military Spy"
-            PosQ = CFrame.new(-5313.37012, 10.9500084, 8515.29395)
-            PosM = CFrame.new(-5802.8681640625, 86.262413024902, 8828.859375)
+            PosQ = CFrame.new(-5316.1157226563, 12.262831687927, 8517.00390625)
+            PosM = CFrame.new(-5841.6, 76.9, 8772.9)
         elseif I >= 375 and I <= 399 then
             Mon = "Fishman Warrior"
             Qdata = 1
             Qname = "FishmanQuest"
             NameMon = "Fishman Warrior"
             PosQ = CFrame.new(61122.65234375, 18.497442245483, 1569.3997802734)
-            PosM = CFrame.new(60878.30078125, 18.482830047607, 1543.7574462891)
+            PosM = CFrame.new(60792.9, 24.2, 1361.5)
             if _G.Level and (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 10000 then
                 replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(61163.8515625, 11.6796875, 1819.7841796875))
             end
@@ -1830,7 +2264,7 @@ IB_SAFE(function() QuestCheck = function()
             Qname = "FishmanQuest"
             NameMon = "Fishman Commando"
             PosQ = CFrame.new(61122.65234375, 18.497442245483, 1569.3997802734)
-            PosM = CFrame.new(61922.6328125, 18.482830047607, 1493.9343261719)
+            PosM = CFrame.new(61928.2, 24.6, 1331.1)
             if _G.Level and (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 10000 then
                 replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(61163.8515625, 11.6796875, 1819.7841796875))
             end
@@ -1840,7 +2274,7 @@ IB_SAFE(function() QuestCheck = function()
             Qname = "SkyExp1Quest"
             NameMon = "God's Guard"
             PosQ = CFrame.new(-4721.88867, 843.874695, -1949.96643)
-            PosM = CFrame.new(-4710.04296875, 845.27697753906, -1927.3079833984)
+            PosM = CFrame.new(-4240.6, 1088.9, -403.7)
             if _G.Level and (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 10000 then
                 replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(-4607.82275, 872.54248, -1667.55688))
             end
@@ -1849,8 +2283,8 @@ IB_SAFE(function() QuestCheck = function()
             Qdata = 2
             Qname = "SkyExp1Quest"
             NameMon = "Shanda"
-            PosQ = CFrame.new(-7859.09814, 5544.19043, -381.476196)
-            PosM = CFrame.new(-7678.4897460938, 5566.4038085938, -497.21560668945)
+            PosQ = CFrame.new(-7033.1, 5588.2, 1353.1)
+            PosM = CFrame.new(-5958.5, 5469.4, 1831.3)
             if _G.Level and (PosQ.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude > 10000 then
                 replicated.Remotes.CommF_:InvokeServer("requestEntrance", Vector3.new(-7894.6176757813, 5547.1416015625, -380.29119873047))
             end
@@ -1860,28 +2294,28 @@ IB_SAFE(function() QuestCheck = function()
             Qname = "SkyExp2Quest"
             NameMon = "Royal Squad"
             PosQ = CFrame.new(-7906.81592, 5634.6626, -1411.99194)
-            PosM = CFrame.new(-7624.2524414062, 5658.1333007812, -1467.3542480469)
+            PosM = CFrame.new(-6798.3, 5551.9, 1213.8)
         elseif I >= 550 and I <= 624 then
             Mon = "Royal Soldier"
             Qdata = 2
             Qname = "SkyExp2Quest"
             NameMon = "Royal Soldier"
             PosQ = CFrame.new(-7906.81592, 5634.6626, -1411.99194)
-            PosM = CFrame.new(-7836.7534179688, 5645.6640625, -1790.6236572266)
+            PosM = CFrame.new(-7064.4, 5541.1, 939.4)
         elseif I >= 625 and I <= 649 then
             Mon = "Galley Pirate"
             Qdata = 1
             Qname = "FountainQuest"
             NameMon = "Galley Pirate"
-            PosQ = CFrame.new(5259.81982, 37.3500175, 4050.0293)
-            PosM = CFrame.new(5551.0219726562, 78.901351928711, 3930.4128417969)
+            PosQ = CFrame.new(5263.5, 72.6, 4087.6)
+            PosM = CFrame.new(5571.6, 78.4, 4009.8)
         elseif I >= 650 then
             Mon = "Galley Captain"
             Qdata = 2
             Qname = "FountainQuest"
             NameMon = "Galley Captain"
-            PosQ = CFrame.new(5259.81982, 37.3500175, 4050.0293)
-            PosM = CFrame.new(5441.9516601562, 42.502059936523, 4950.09375)
+            PosQ = CFrame.new(5263.5, 72.6, 4087.6)
+            PosM = CFrame.new(5634.4, 77.9, 4789.1)
         end
     elseif World2 then
         if I >= 700 and I <= 724 then
@@ -2421,12 +2855,12 @@ IB_SAFE(function() MaterialMon = function()
 		if World1 then
 			if SelectMaterial == "Angel Wings" then
 				MMon = {
-						"Shanda",
-						"Royal Squad",
-						"Royal Soldier",
-						"Wysper",
-						"Thunder God",
-					};
+					"Shanda",
+					"Royal Squad",
+					"Royal Soldier",
+					"Sky Warlord",
+					"Lightning God",
+				};
 				MPos = CFrame.new(-4698, 845, -1912);
 				SP = "Default";
 				local I = Vector3.new(-4607.82275, 872.54248, -1667.55688);
@@ -2436,7 +2870,7 @@ IB_SAFE(function() MaterialMon = function()
 				MPos = CFrame.new(-1145, 15, 4350);
 				SP = "Default";
 			elseif SelectMaterial == "Magma Ore" then
-				MMon = { "Military Soldier", "Military Spy", "Magma Admiral" };
+				MMon = { "Military Soldier", "Military Spy", "Magma General" };
 				MPos = CFrame.new(-5815, 84, 8820);
 				SP = "Default";
 			elseif SelectMaterial == "Fish Tail" then
@@ -2537,6 +2971,10 @@ IB_SAFE(function() _G.Settings.FastAttack = true
 end, 2337)
 IB_SAFE(function() _G.Settings.FastAttackMode = "Fast Attack"
 end, 2338)
+IB_SAFE(function() _G.Settings.FastAttackFruit = false
+end, 2339)
+IB_SAFE(function() _G.Settings.FastAttackFruitDelay = 0.15
+end, 2340)
 
 local VirtualInputManager; IB_SAFE(function() VirtualInputManager = game:GetService("VirtualInputManager")
 end, 2340)
@@ -2593,10 +3031,105 @@ local AttackDelays = {
 -- task.cancel errors ("cannot cancel thread") on a thread that already finished, e.g. the AutoClick loop exits at once while
 -- AutoClick is off. cancel inside pcall so changing the fast attack mode / toggle can't throw.
 local function StopAllAttacks()
-    for _, k in ipairs({ "FastAttackLoop1", "FastAttackLoop2", "AutoClickLoop" }) do
+    for _, k in ipairs({ "FastAttackLoop1", "FastAttackLoop2", "AutoClickLoop", "FastAttackFruitLoop" }) do
         local th = _G[k]
         if th then pcall(task.cancel, th) end
         _G[k] = nil
+    end
+end
+
+local FastAttackFruit = { Distance = 100 }
+
+function FastAttackFruit:GetNearestEnemies()
+    local OthersEnemies = {}
+    local EnemiesFolder = workspace:FindFirstChild("Enemies")
+    local CharactersFolder = workspace:FindFirstChild("Characters")
+    local BasePart = nil
+
+    local function ProcessFolder(folder)
+        if not folder then return BasePart end
+        for _, enemy in ipairs(folder:GetChildren()) do
+            local head = enemy:FindFirstChild("Head")
+            if head and IsAlive(enemy) and enemy ~= Player.Character then
+                local dist = (Player.Character.HumanoidRootPart.Position - head.Position).Magnitude
+                if dist < FastAttackFruit.Distance then
+                    table.insert(OthersEnemies, { enemy, head })
+                    BasePart = head
+                end
+            end
+        end
+        return BasePart
+    end
+
+    if EnemiesFolder then ProcessFolder(EnemiesFolder) end
+    if CharactersFolder then ProcessFolder(CharactersFolder) end
+
+    return OthersEnemies, BasePart
+end
+
+function FastAttackFruit:AttackM1()
+    local char = Player.Character
+    if not char or not IsAlive(char) then return end
+    local tool = char:FindFirstChildOfClass("Tool")
+    if not tool then 
+        -- Try to equip Blox Fruit tool using existing weaponSc function
+        pcall(function() weaponSc("Blox Fruit") end)
+        task.wait(0.1)
+        tool = char:FindFirstChildOfClass("Tool")
+        if not tool then 
+            print("[FastAttackFruit] No tool equipped after weaponSc")
+            return 
+        end
+    end
+    if tool.ToolTip ~= "Blox Fruit" then 
+        print("[FastAttackFruit] ToolTip mismatch:", tool.ToolTip, "expected Blox Fruit")
+        return 
+    end
+    local enemies, basePart = FastAttackFruit:GetNearestEnemies()
+    if #enemies == 0 or not basePart then 
+        print("[FastAttackFruit] No enemies found")
+        return 
+    end
+    local dist = (char.HumanoidRootPart.Position - basePart.Position).Magnitude
+    if dist > FastAttackFruit.Distance then 
+        print("[FastAttackFruit] Target too far:", dist)
+        return 
+    end
+
+    -- Use RegisterHit/RegisterAttack remotes with SessionID (like HaxHell open source)
+    if RegisterAttack and RegisterHit then
+        print("[FastAttackFruit] Attacking", #enemies, "enemies")
+        RegisterAttack:FireServer(0.5)
+        task.wait()
+        -- Generate SessionID from combat thread
+        local sessionId
+        pcall(function()
+            local SendHitsToServer = getrenv()._G.SendHitsToServer
+            if SendHitsToServer then
+                local CombatThread = getupvalues(SendHitsToServer)[1]
+                local UserIDSlice = tostring(Player.UserId):sub(2, 4)
+                local MemorySlice = tostring(CombatThread):sub(11, 15)
+                sessionId = UserIDSlice .. MemorySlice
+                print("[FastAttackFruit] SessionID:", sessionId)
+            else
+                print("[FastAttackFruit] SendHitsToServer not found")
+            end
+        end)
+        -- Fire RegisterHit for each enemy
+        for _, enemy in ipairs(enemies) do
+            local targetPart = enemy:FindFirstChild("HumanoidRootPart") or enemy:FindFirstChild("UpperTorso") or enemy:FindFirstChild("RightLowerLeg")
+            if targetPart and sessionId then
+                RegisterHit:FireServer(targetPart, {}, nil, sessionId)
+            elseif not sessionId then
+                print("[FastAttackFruit] No sessionId for enemy:", enemy.Name)
+            end
+        end
+    else
+        print("[FastAttackFruit] RegisterAttack/RegisterHit not available")
+        -- Fallback to VirtualInputManager if remotes not available
+        vim1:SendKeyEvent(true, "MouseButton1", false, game)
+        task.wait(0.05)
+        vim1:SendKeyEvent(false, "MouseButton1", false, game)
     end
 end
 
@@ -2715,6 +3248,22 @@ function StartAttacksWithMode(mode)
                 game:GetService("VirtualUser"):Button1Down(Vector2.new(1280, 672))
             end
             task.wait(0.1)
+        end
+    end)
+
+    _G.FastAttackFruitLoop = task.spawn(function()
+        while _G.Settings.FastAttackFruit do
+            local char = Player.Character
+            if char and IsAlive(char) then
+                local tool = char:FindFirstChildOfClass("Tool")
+                if tool and tool.ToolTip == "Blox Fruit" then
+                    FastAttackFruit:AttackM1()
+                end
+            end
+            local baseDelay = _G.Settings.FastAttackFruitDelay or 0.15
+            if baseDelay < 0.1 then baseDelay = 0.1 end
+            local jitter = baseDelay * 0.25
+            task.wait(baseDelay + (math.random() * jitter * 2 - jitter))
         end
     end)
 end
@@ -3046,81 +3595,80 @@ end, 2706)
 
 
 local v1; IB_SAFE(function() v1 = Window:MakeTab({
-    Title = "Status/Server",
+    Title = "Status & Server",
     Icon = "rbxassetid://7040410130"
 })
-end, 2716)
+end)
 local v2; IB_SAFE(function() v2 = Window:MakeTab({
     Title = "Farming",
     Icon = "rbxassetid://10709769508"
 })
-end, 2720)
-local v3; IB_SAFE(function() v3 = Window:MakeTab({
-    Title = "Quests/Other",
-    Icon = "rbxassetid://10734943448"
-})
-end, 2724)
+end)
 local v4; IB_SAFE(function() v4 = Window:MakeTab({
-    Title = "Farm settings",
+    Title = "Combat & Misc",
     Icon = "rbxassetid://10734950020"
 })
-end, 2728)
+end)
+local v9; IB_SAFE(function() v9 = Window:MakeTab({
+    Title = "Fruits & Stock",
+    Icon = "rbxassetid://10709790875"
+})
+end)
+local v3; IB_SAFE(function() v3 = Window:MakeTab({
+    Title = "Quests & Items",
+    Icon = "rbxassetid://10734943448"
+})
+end)
+local v6; IB_SAFE(function() v6 = Window:MakeTab({
+    Title = "Sea Events",
+    Icon = "rbxassetid://10747376931"
+})
+end)
 local v5; IB_SAFE(function() v5 = Window:MakeTab({
     Title = "Auto Fishing",
     Icon = "rbxassetid://127664059821666"
 })
-end, 2732)
-local v6; IB_SAFE(function() v6 = Window:MakeTab({
-    Title = "Sea Event",
-    Icon = "rbxassetid://10747376931"
-})
-end, 2736)
-local v7; IB_SAFE(function() v7 = Window:MakeTab({
-    Title = "Volcano/Dojo",
-    Icon = "rbxassetid://10734897956"
-})
-end, 2740)
+end)
 local v8; IB_SAFE(function() v8 = Window:MakeTab({
-    Title = "Mirage/Race",
+    Title = "Mirage & Race",
     Icon = "rbxassetid://10734920149"
 })
-end, 2744)
-local v9; IB_SAFE(function() v9 = Window:MakeTab({
-    Title = "Fruits/Check Stock",
-    Icon = "rbxassetid://10709790875"
+end)
+local v7; IB_SAFE(function() v7 = Window:MakeTab({
+    Title = "Volcano & Dojo",
+    Icon = "rbxassetid://10734897956"
 })
-end, 2748)
+end)
 local v10; IB_SAFE(function() v10 = Window:MakeTab({
-    Title = "Raid/Dungoen",
+    Title = "Raids & Dungeons",
     Icon = "rbxassetid://10723404337"
 })
-end, 2752)
+end)
 local v11; IB_SAFE(function() v11 = Window:MakeTab({
-    Title = "Teleport/World",
+    Title = "Travel & World",
     Icon = "rbxassetid://10734906975"
 })
-end, 2756)
+end)
 local v12; IB_SAFE(function() v12 = Window:MakeTab({
-    Title = "PvP/Player",
+    Title = "PvP & Player",
     Icon = "rbxassetid://10734975692"
 })
-end, 2760)
+end)
 local v13; IB_SAFE(function() v13 = Window:MakeTab({
-    Title = "Esp/Stats",
+    Title = "ESP & Stats",
     Icon = "rbxassetid://10723346959"
 })
-end, 2764)
-
+end)
 local v14; IB_SAFE(function() v14 = Window:MakeTab({
     Title = "Shop",
     Icon = "rbxassetid://10734952479"
 })
-end, 2769)
+end)
 local v15; IB_SAFE(function() v15 = Window:MakeTab({
     Title = "Settings",
     Icon = "rbxassetid://10734950309"
 })
-end, 2773)
+end)
 
 local Time; IB_SAFE(function() Time = v1:AddParagraph({
     Title = "Time Zone",
@@ -3320,8 +3868,8 @@ local EliteHunter; IB_SAFE(function() EliteHunter = v1:AddParagraph({
     Desc = "Status: "
 })
 end, 2948)
-IB_SAFE(function() spawn(function()
-    while wait(2) do
+IB_SAFE(function() task.spawn(function()
+    while task.wait(5) do
         pcall(function()
             local rs = game:GetService("ReplicatedStorage")
             local ws = game:GetService("Workspace").Enemies
@@ -3384,9 +3932,9 @@ local LegendarySword; IB_SAFE(function() LegendarySword = v1:AddParagraph({
     Desc = "Status: "
 })
 end, 3006)
-IB_SAFE(function() spawn(function()
+IB_SAFE(function() task.spawn(function()
     pcall(function()
-        while wait(2) do
+        while task.wait(5) do
             local rs = game:GetService("ReplicatedStorage").Remotes.CommF_   
             if rs:InvokeServer("LegendarySwordDealer", "1") then
                 LegendarySword:SetDesc("Shisui")
@@ -3406,9 +3954,9 @@ local Bone; IB_SAFE(function() Bone = v1:AddParagraph({
     Desc = ""
 })
 end, 3026)
-IB_SAFE(function() spawn(function()
+IB_SAFE(function() task.spawn(function()
     pcall(function()
-        while wait(2) do
+        while task.wait(5) do
             local bones = game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Bones", "Check")
             Bone:SetDesc("You Have : " .. tostring(bones) .. " Bones")
         end
@@ -3432,10 +3980,12 @@ IB_SAFE(function() v1:AddToggle({
     end
 })
 end, 3046)
-IB_SAFE(function() spawn(function()
-    while wait() do
-        if getgenv().Join then
-            game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId,getgenv().Job,game.Players.LocalPlayer)
+IB_SAFE(function() task.spawn(function()
+    while task.wait(1) do
+        local job = getgenv().Job
+        if getgenv().Join and job and tostring(job) ~= "" then
+            game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, tostring(job), game.Players.LocalPlayer)
+            task.wait(3)
         end
     end
 end)
@@ -3493,6 +4043,9 @@ IB_SAFE(function() v1:AddButton({
 })
 end, 3084)
 
+IB_SAFE(function() v4:AddSection({"Combat"})
+end, 3107)
+
 IB_SAFE(function() v4:AddDropdown({
     Name = "Select Attack Mode",
     Options = {"Normal Attack", "Fast Attack", "Super Attack", "Bear Attack", "Super Bear Attack"},
@@ -3519,6 +4072,29 @@ IB_SAFE(function() v4:AddToggle({
 end, 3118)
 
 IB_SAFE(function() v4:AddToggle({
+    Name = "Enable Fruit Fast Attack (M1)",
+    Default = false,
+    Callback = function(state)
+        _G.Settings.FastAttackFruit = state
+    end
+})
+end, 3119)
+
+IB_SAFE(function() v4:AddSlider({
+    Name = "Fruit Fast Attack Delay",
+    Min = 10,
+    Max = 500,
+    Default = 150,
+    Increment = 10,
+    Callback = function(val)
+        _G.Settings.FastAttackFruitDelay = val / 1000
+        _G.SaveData["FruitFastAttackDelay_Save"] = val / 1000
+        SaveSettings()
+    end
+})
+end, 3120)
+
+IB_SAFE(function() v4:AddToggle({
     Name = "Enable Auto Click",
     Default = false,
     Callback = function(state)
@@ -3526,6 +4102,61 @@ IB_SAFE(function() v4:AddToggle({
     end
 })
 end, 3131)
+
+IB_SAFE(function() v4:AddSection({"Tween / Movement"})
+end, 3132)
+
+IB_SAFE(function() v4:AddSlider({
+    Name = "Tween Speed Far (farm)",
+    Min = 10,
+    Max = 1000,
+    Default = tonumber(GetSetting("TweenSpeedFar_Save", 170)) or 170,
+    Increment = 10,
+    Callback = function(val)
+        getgenv().TweenSpeedFar = val
+        _G.SaveData["TweenSpeedFar_Save"] = val
+        SaveSettings()
+    end
+})
+end, 3133)
+
+IB_SAFE(function() v4:AddSlider({
+    Name = "Tween Speed Near (<=90 studs)",
+    Min = 100,
+    Max = 3000,
+    Default = tonumber(GetSetting("TweenSpeedNear_Save", 900)) or 900,
+    Increment = 50,
+    Callback = function(val)
+        getgenv().TweenSpeedNear = val
+        _G.SaveData["TweenSpeedNear_Save"] = val
+        SaveSettings()
+    end
+})
+end, 3134)
+
+IB_SAFE(function() v4:AddToggle({
+    Name = "Smooth Tween",
+    Default = GetSetting("SmoothTween_Save", true),
+    Callback = function(val)
+        getgenv().SmoothTween = val
+        _G.SaveData["SmoothTween_Save"] = val
+        SaveSettings()
+    end
+})
+end, 3135)
+
+IB_SAFE(function() v4:AddDropdown({
+    Name = "Tween Easing",
+    Options = {"Linear", "Sine", "Quad", "Cubic", "Quint"},
+    Default = GetSetting("TweenEasing_Save", "Linear"),
+    Multi = false,
+    Callback = function(val)
+        getgenv().TweenEasing = val
+        _G.SaveData["TweenEasing_Save"] = val
+        SaveSettings()
+    end
+})
+end, 3136)
 
 IB_SAFE(function() v4:AddDropdown({
     Name = "Select target type",
@@ -3755,6 +4386,22 @@ end, 3331)
 IB_SAFE(function() _G.BringMobsBelow = GetSetting("BringMobsBelow_Save", false)
 end, 3332)
 
+IB_SAFE(function() _G.BringMobsMode = GetSetting("BringMobsMode_Save", "All")
+end, 3333)
+
+IB_SAFE(function() v2:AddDropdown({
+    Name = "Bring Mobs Mode",
+    Options = {"All", "SameName", "SameLevel"},
+    Default = GetSetting("BringMobsMode_Save", "All"),
+    Multi = false,
+    Callback = function(v)
+        _G.BringMobsMode = v
+        _G.SaveData["BringMobsMode_Save"] = v
+        SaveSettings()
+    end,
+})
+end, 3334)
+
 IB_SAFE(function() v2:AddToggle({
     Name = "Bring Mobs",
     Default = GetSetting("BringMobsBelow_Save", false),
@@ -3764,7 +4411,7 @@ IB_SAFE(function() v2:AddToggle({
         SaveSettings()
     end
 })
-end, 3333)
+end, 3335)
 
 IB_SAFE(function() task.spawn(function()
     local BRING_RANGE = 200   -- studs around the player
@@ -3777,15 +4424,28 @@ IB_SAFE(function() task.spawn(function()
                 local folder = workspace:FindFirstChild("Enemies")
                 if not hrp or not folder then return end
                 local point = hrp.Position - Vector3.new(0, BRING_DEPTH, 0)
+                local targetName = Mon or ""
                 for _, mob in ipairs(folder:GetChildren()) do
                     local hum = mob:FindFirstChildOfClass("Humanoid")
                     local root = mob:FindFirstChild("HumanoidRootPart")
                     if hum and root and hum.Health > 0
                         and not mob:GetAttribute("IsBoss") and not mob:GetAttribute("IsRaid") and not mob:GetAttribute("RaidMob")
                         and (root.Position - hrp.Position).Magnitude <= BRING_RANGE then
-                        root.CFrame = CFrame.new(point)
-                        root.AssemblyLinearVelocity = Vector3.zero
-                        root.AssemblyAngularVelocity = Vector3.zero
+                        local shouldBring = false
+                        if _G.BringMobsMode == "All" then
+                            shouldBring = true
+                        elseif _G.BringMobsMode == "SameName" then
+                            shouldBring = (mob.Name == targetName)
+                        elseif _G.BringMobsMode == "SameLevel" then
+                            local mobLevel = mob:FindFirstChild("Level") or (mob:GetAttribute("Level"))
+                            local targetLevel = game.Players.LocalPlayer.Data.Level.Value
+                            shouldBring = (mobLevel and mobLevel == targetLevel)
+                        end
+                        if shouldBring then
+                            root.CFrame = CFrame.new(point)
+                            root.AssemblyLinearVelocity = Vector3.zero
+                            root.AssemblyAngularVelocity = Vector3.zero
+                        end
                     end
                 end
                 pcall(function() sethiddenproperty(lp, "SimulationRadius", math.huge) end)
@@ -3793,7 +4453,7 @@ IB_SAFE(function() task.spawn(function()
         end
     end
 end)
-end, 3334)
+end, 3336)
 
 
 
@@ -4341,32 +5001,32 @@ IB_SAFE(function()
 
         local quests = {
             sea1 = {
-                {min = 1, max = 9, mob = "Bandit", id = "BanditQuest1", index = 1, position = CFrame.new(1045.96, 27.00, 1560.82)},
-                {min = 10, max = 14, mob = "Monkey", id = "JungleQuest", index = 1, position = CFrame.new(-1448.51, 67.85, 11.46)},
-                {min = 15, max = 29, mob = "Gorilla", id = "JungleQuest", index = 2, position = CFrame.new(-1129.88, 40.46, -525.42)},
-                {min = 30, max = 39, mob = "Pirate", id = "BuggyQuest1", index = 1, position = CFrame.new(-1103.51, 13.75, 3896.09)},
-                {min = 40, max = 59, mob = "Brute", id = "BuggyQuest1", index = 2, position = CFrame.new(-1140.08, 14.80, 4322.92)},
-                {min = 60, max = 74, mob = "Desert Bandit", id = "DesertQuest", index = 1, position = CFrame.new(924.79, 6.44, 4481.58)},
-                {min = 75, max = 89, mob = "Desert Officer", id = "DesertQuest", index = 2, position = CFrame.new(1608.28, 8.61, 4371.00)},
-                {min = 90, max = 99, mob = "Snow Bandit", id = "SnowQuest", index = 1, position = CFrame.new(1354.34, 87.27, -1393.94)},
-                {min = 100, max = 119, mob = "Snowman", id = "SnowQuest", index = 2, position = CFrame.new(1201.64, 144.57, -1550.06)},
-                {min = 120, max = 149, mob = "Chief Petty Officer", id = "MarineQuest2", index = 1, position = CFrame.new(-4881.23, 22.65, 4273.75)},
-                {min = 150, max = 174, mob = "Sky Bandit", id = "SkyQuest", index = 1, position = CFrame.new(-4953.20, 295.74, -2899.22)},
-                {min = 175, max = 189, mob = "Dark Master", id = "SkyQuest", index = 2, position = CFrame.new(-5259.84, 391.39, -2229.03)},
-                {min = 190, max = 209, mob = "Prisoner", id = "PrisonerQuest", index = 1, position = CFrame.new(5098.97, -0.32, 474.23)},
-                {min = 210, max = 249, mob = "Dangerous Prisoner", id = "PrisonerQuest", index = 2, position = CFrame.new(5654.56, 15.63, 866.29)},
-                {min = 250, max = 274, mob = "Toga Warrior", id = "ColosseumQuest", index = 1, position = CFrame.new(-1820.21, 51.68, -2740.66)},
-                {min = 275, max = 299, mob = "Gladiator", id = "ColosseumQuest", index = 2, position = CFrame.new(-1292.83, 56.38, -3339.03)},
-                {min = 300, max = 324, mob = "Military Soldier", id = "MagmaQuest", index = 1, position = CFrame.new(-5411.16, 11.08, 8454.29)},
-                {min = 325, max = 374, mob = "Military Spy", id = "MagmaQuest", index = 2, position = CFrame.new(-5802.86, 86.26, 8828.85)},
-                {min = 375, max = 399, mob = "Fishman Warrior", id = "FishmanQuest", index = 1, position = CFrame.new(60878.30, 18.48, 1543.75)},
-                {min = 400, max = 449, mob = "Fishman Commando", id = "FishmanQuest", index = 2, position = CFrame.new(61922.63, 18.48, 1493.93)},
-                {min = 450, max = 474, mob = "God's Guard", id = "SkyExp1Quest", index = 1, position = CFrame.new(-4710.04, 845.27, -1927.30)},
-                {min = 475, max = 524, mob = "Shanda", id = "SkyExp1Quest", index = 2, position = CFrame.new(-7678.48, 5566.40, -497.21)},
-                {min = 525, max = 549, mob = "Royal Squad", id = "SkyExp2Quest", index = 1, position = CFrame.new(-7624.25, 5658.13, -1467.35)},
-                {min = 550, max = 624, mob = "Royal Soldier", id = "SkyExp2Quest", index = 2, position = CFrame.new(-7836.75, 5645.66, -1790.62)},
-                {min = 625, max = 649, mob = "Galley Pirate", id = "FountainQuest", index = 1, position = CFrame.new(5551.02, 78.90, 3930.41)},
-                {min = 650, max = math.huge, mob = "Galley Captain", id = "FountainQuest", index = 2, position = CFrame.new(5441.95, 42.50, 4950.09)},
+                {min = 1, max = 9, mob = "Bandit", id = "BanditQuest1", index = 1, position = CFrame.new(1038.55, 41.29, 1576.51)},
+                {min = 10, max = 14, mob = "Monkey", id = "JungleQuest", index = 1, position = CFrame.new(-1592.6, 27.7, 137.2)},
+                {min = 15, max = 29, mob = "Gorilla", id = "JungleQuest", index = 2, position = CFrame.new(-1313.4, 18.2, -548.4)},
+                {min = 30, max = 39, mob = "Pirate", id = "BuggyQuest1", index = 1, position = CFrame.new(-1140.6, 22.4, 3975.8)},
+                {min = 40, max = 59, mob = "Brute", id = "BuggyQuest1", index = 2, position = CFrame.new(-1203.8, 28.4, 4369.7)},
+                {min = 60, max = 74, mob = "Desert Bandit", id = "DesertQuest", index = 1, position = CFrame.new(923.7, 7.6, 4514.0)},
+                {min = 75, max = 89, mob = "Desert Officer", id = "DesertQuest", index = 2, position = CFrame.new(1572.9, 14.4, 4159.0)},
+                {min = 90, max = 99, mob = "Snow Bandit", id = "SnowQuest", index = 1, position = CFrame.new(1415.5, 78.0, -1435.1)},
+                {min = 100, max = 119, mob = "Snowman", id = "SnowQuest", index = 2, position = CFrame.new(1097.7, 162.4, -1467.6)},
+                {min = 120, max = 149, mob = "Chief Petty Officer", id = "MarineQuest2", index = 1, position = CFrame.new(-4809.4, 12.6, 4302.2)},
+                {min = 150, max = 174, mob = "Sky Bandit", id = "SkyQuest", index = 1, position = CFrame.new(-5065.6411132813, 280.46365356445, -1018.1865234375)},
+                {min = 175, max = 189, mob = "Dark Master", id = "SkyQuest", index = 2, position = CFrame.new(-5292.5, 504.9, -350.8)},
+                {min = 190, max = 209, mob = "Prisoner", id = "PrisonerQuest", index = 1, position = CFrame.new(5271.6, 7.1, 467.9)},
+                {min = 210, max = 249, mob = "Dangerous Prisoner", id = "PrisonerQuest", index = 2, position = CFrame.new(5224.3, 9.1, 997.9)},
+                {min = 250, max = 274, mob = "Toga Warrior", id = "ColosseumQuest", index = 1, position = CFrame.new(-1745.1, 10.2, -2705.0)},
+                {min = 275, max = 299, mob = "Gladiator", id = "ColosseumQuest", index = 2, position = CFrame.new(-1175.4, 11.6, -3213.7)},
+                {min = 300, max = 324, mob = "Military Soldier", id = "MagmaQuest", index = 1, position = CFrame.new(-5468.0, 17.3, 8449.6)},
+                {min = 325, max = 374, mob = "Military Spy", id = "MagmaQuest", index = 2, position = CFrame.new(-5841.6, 76.9, 8772.9)},
+                {min = 375, max = 399, mob = "Fishman Warrior", id = "FishmanQuest", index = 1, position = CFrame.new(60792.9, 24.2, 1361.5)},
+                {min = 400, max = 449, mob = "Fishman Commando", id = "FishmanQuest", index = 2, position = CFrame.new(61928.2, 24.6, 1331.1)},
+                {min = 450, max = 474, mob = "God's Guard", id = "SkyExp1Quest", index = 1, position = CFrame.new(-4240.6, 1088.9, -403.7)},
+                {min = 475, max = 524, mob = "Shanda", id = "SkyExp1Quest", index = 2, position = CFrame.new(-5958.5, 5469.4, 1831.3)},
+                {min = 525, max = 549, mob = "Royal Squad", id = "SkyExp2Quest", index = 1, position = CFrame.new(-6798.3, 5551.9, 1213.8)},
+                {min = 550, max = 624, mob = "Royal Soldier", id = "SkyExp2Quest", index = 2, position = CFrame.new(-7064.4, 5541.1, 939.4)},
+                {min = 625, max = 649, mob = "Galley Pirate", id = "FountainQuest", index = 1, position = CFrame.new(5571.6, 78.4, 4009.8)},
+                {min = 650, max = math.huge, mob = "Galley Captain", id = "FountainQuest", index = 2, position = CFrame.new(5634.4, 77.9, 4789.1)},
             },
             sea2 = {
                 {min = 700, max = 724, mob = "Raider", id = "Area1Quest", index = 1, position = CFrame.new(-728.32, 52.77, 2345.77)},
@@ -5979,7 +6639,10 @@ IB_SAFE(function() v4:AddToggle({
 	end,
 });
 end, 4991)
-IB_SAFE(function() v4:AddTextBox({
+IB_SAFE(function() v2:AddSection({"Bring / Farm Height"})
+end, 5003)
+
+IB_SAFE(function() v2:AddTextBox({
     Title = "Bring Mobs Range",
     PlaceHolder = "235",
     Default = tostring(_G.BringRange),
@@ -5992,7 +6655,7 @@ IB_SAFE(function() v4:AddTextBox({
 })
 end, 5004)
 
-IB_SAFE(function() v4:AddTextBox({
+IB_SAFE(function() v2:AddTextBox({
     Title = "Select Farm Height",
     PlaceHolder = "20",
     Default = tostring(_G.MobHeight),
@@ -6004,18 +6667,6 @@ IB_SAFE(function() v4:AddTextBox({
     end
 })
 end, 5016)
-
-IB_SAFE(function() v4:AddTextBox({
-    Title = "Tween Speed",
-    PlaceHolder = "300",
-    Default = "300",
-    Callback = function(I)
-        if tonumber(I) then
-            getgenv().TweenSpeedFar = tonumber(I)
-        end
-    end,
-});
-end, 5028)
 
 IB_SAFE(function() _G.AutoHopAdmin = _G.AutoHopAdmin or false
 end, 5039)
@@ -7252,39 +7903,6 @@ end, 6172)
 
 
 
-IB_SAFE(function() if World2 then
-    v3:AddToggle({
-        Name = "Auto Swan Coat",
-        Default = GetSetting("SwanCoat_Save", false),
-        Callback = function(Value)
-            _G.SwanCoat = Value
-            _G.SaveData["SwanCoat_Save"] = Value
-            SaveSettings()
-        end
-    })
-
-    spawn(function()
-        while wait(.1) do
-            pcall(function()
-                if _G.SwanCoat then
-                    local boss = GetConnectionEnemies("Swan")
-                    if boss then
-                        repeat
-                            wait()
-                            G.Kill(boss, _G.SwanCoat)
-                        until _G.SwanCoat == false or not boss.Parent or boss.Humanoid.Health <= 0
-                    else
-                        _tp(CFrame.new(5325.09619, 7.03906584, 719.570679, -0.309060812, 0, .951042235, 0, 1, 0, -0.951042235, 0, -0.309060812))
-                    end
-                end
-            end)
-        end
-    end)
-end
-end, 6205)
-
-
-
 
 IB_SAFE(function() if World1 then
     v3:AddToggle({
@@ -7335,7 +7953,7 @@ IB_SAFE(function() if World1 then
         while wait(.1) do
             pcall(function()
                 if _G.WardenBoss then
-                    local boss = GetConnectionEnemies("Chief Warden")
+                    local boss = GetConnectionEnemies("Warden")
                     if boss then
                         repeat
                             wait()
@@ -7539,9 +8157,9 @@ IB_SAFE(function() if World2 or World3 then
                            rumble.AwakenedMoves:FindFirstChild("C") and rumble.AwakenedMoves:FindFirstChild("V") and 
                            rumble.AwakenedMoves:FindFirstChild("F") then
                             if plr.Data.Fragments.Value >= 5000 then
-                                replicated.Remotes.CommF_:InvokeServer("Thunder God", "Talk")
+                                replicated.Remotes.CommF_:InvokeServer("Lightning God", "Talk")
                                 wait(Sec)
-                                replicated.Remotes.CommF_:InvokeServer("Thunder God", "Sure")
+                                replicated.Remotes.CommF_:InvokeServer("Lightning God", "Sure")
                             end
                         elseif replicated.Remotes.CommF_:InvokeServer("Awakener", "Check") == nil or replicated.Remotes.CommF_:InvokeServer("Awakener", "Check") == 0 then
                             _G.SelectChip = "Rumble"
@@ -10784,6 +11402,101 @@ end, 9491)
 IB_SAFE(function() v9:AddSection({"Fruit Auto Functions"})
 end, 9508)
 
+IB_SAFE(function() v9:AddSection({"Auto Tween to Fruit"})
+end, 9509)
+
+IB_SAFE(function() v9:AddToggle({
+    Name = "Auto Tween to Fruit",
+    Default = GetSetting("AutoFruit_Save", false),
+    Callback = function(Value)
+        getgenv().AutoFruit = Value
+        _G.AutoFruit = Value
+        _G.SaveData["AutoFruit_Save"] = Value
+        SaveSettings()
+        if Value then
+            task.delay(0.2, function()
+                pcall(function()
+                    if getgenv().IB_FruitCollectNow then getgenv().IB_FruitCollectNow() end
+                end)
+            end)
+        end
+    end
+})
+end, 9510)
+
+IB_SAFE(function() v9:AddToggle({
+    Name = "Only While Farming",
+    Default = GetSetting("FruitOnlyFarm_Save", false),
+    Callback = function(Value)
+        getgenv().FruitOnlyFarm = Value
+        _G.SaveData["FruitOnlyFarm_Save"] = Value
+        SaveSettings()
+    end
+})
+end, 9511)
+
+IB_SAFE(function() v9:AddSlider({
+    Name = "Max Fruit Distance",
+    Min = 200,
+    Max = 20000,
+    Default = tonumber(GetSetting("FruitRange_Save", 6000)) or 6000,
+    Increment = 100,
+    Callback = function(Value)
+        getgenv().FruitRange = Value
+        _G.SaveData["FruitRange_Save"] = Value
+        SaveSettings()
+    end
+})
+end, 9512)
+
+IB_SAFE(function() v9:AddToggle({
+    Name = "Fruit Spawn Notifications",
+    Default = GetSetting("FruitNotify_Save", true),
+    Callback = function(Value)
+        getgenv().FruitNotify = Value
+        _G.SaveData["FruitNotify_Save"] = Value
+        SaveSettings()
+    end
+})
+end, 9513)
+
+local FruitStatusPara
+IB_SAFE(function() FruitStatusPara = v9:AddParagraph({
+    Title = "Fruit Status",
+    Desc = "Auto fruit: OFF"
+})
+end, 9514)
+
+IB_SAFE(function()
+    local lastText = nil
+    task.spawn(function()
+    while task.wait(0.5) do
+        pcall(function()
+            local g = getgenv()
+            local text
+            if not g.AutoFruit then
+                text = "Auto fruit: OFF"
+            elseif g.FruitTarget and g.FruitTarget.Parent then
+                local handle = g.FruitTarget:FindFirstChild("Handle")
+                local char = plr.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                if handle and hrp then
+                    text = string.format("Collecting %s (%d studs)", tostring(g.FruitTarget.Name), math.floor((handle.Position - hrp.Position).Magnitude))
+                else
+                    text = "Collecting " .. tostring(g.FruitTarget.Name)
+                end
+            else
+                text = "Auto fruit: ON | scanning..."
+            end
+            if text ~= lastText then
+                lastText = text
+                FruitStatusPara:SetDesc(text)
+            end
+        end)
+    end
+end)
+end, 9515)
+
 
 IB_SAFE(function() v9:AddToggle({
     Name = "Auto Random Fruit",
@@ -10797,7 +11510,7 @@ IB_SAFE(function() v9:AddToggle({
 end, 9511)
 
 IB_SAFE(function() spawn(function()
-    while wait(Sec) do
+    while task.wait(0.5) do
         pcall(function()
             if _G.Random_Auto then
                 replicated.Remotes.CommF_:InvokeServer("Cousin", "Buy")
@@ -10820,7 +11533,7 @@ IB_SAFE(function() v9:AddToggle({
 end, 9532)
 
 IB_SAFE(function() spawn(function()
-    while wait(Sec) do
+    while task.wait(1) do
         if _G.DropFruit then
             pcall(function()
                 DropFruits()
@@ -10843,7 +11556,7 @@ IB_SAFE(function() v9:AddToggle({
 end, 9553)
 
 IB_SAFE(function() spawn(function()
-    while wait(Sec) do
+    while task.wait(1) do
         if _G.StoreF then
             pcall(function()
                 UpdStFruit()
@@ -10853,32 +11566,6 @@ IB_SAFE(function() spawn(function()
 end)
 end, 9563)
 
-
-IB_SAFE(function() v9:AddToggle({
-    Name = "Auto Tween to Fruit",
-    Default = GetSetting("TwFruits_Save", false),
-    Callback = function(Value)
-        _G.TwFruits = Value
-        _G.SaveData["TwFruits_Save"] = Value
-        SaveSettings()
-    end
-})
-end, 9574)
-
-IB_SAFE(function() spawn(function()
-    while wait(Sec) do
-        if _G.TwFruits then
-            pcall(function()
-                for _, obj in pairs(workspace:GetChildren()) do
-                    if string.find(obj.Name, "Fruit") then
-                        _tp(obj.Handle.CFrame)
-                    end
-                end
-            end)
-        end
-    end
-end)
-end, 9584)
 
 
 IB_SAFE(function() v9:AddToggle({
@@ -10893,7 +11580,7 @@ IB_SAFE(function() v9:AddToggle({
 end, 9599)
 
 IB_SAFE(function() spawn(function()
-    while wait(Sec) do
+    while task.wait(0.5) do
         if _G.InstanceF then
             pcall(function()
                 collectFruits(_G.InstanceF)
@@ -13933,6 +14620,37 @@ end, 12129)
 
 
 
+IB_SAFE(function() v15:AddSection({"Diagnostics"})
+end, 12145)
+
+local IB_ErrorStatus
+IB_SAFE(function() IB_ErrorStatus = v15:AddParagraph({
+    Title = "Script Errors",
+    Desc = "None - all good"
+})
+end, 12145)
+
+IB_SAFE(function() task.spawn(function()
+    while task.wait(5) do
+        pcall(function()
+            local n = #(IB_ERRORS or {})
+            IB_ErrorStatus:SetDesc(n == 0 and "None - all good" or (n .. " step(s) failed - press F9 for details"))
+        end)
+    end
+end)
+end, 12145)
+
+IB_SAFE(function() v15:AddButton({
+    Name = "Copy Error Log",
+    Callback = function()
+        local list = IB_ERRORS or {}
+        local text = #list == 0 and "No errors." or table.concat(list, "\n")
+        pcall(function() setclipboard(text) end)
+        bearlib:Notify({ Title = "Diagnostics", Message = #list .. " error(s) copied", Duration = 2 })
+    end
+})
+end, 12145)
+
 IB_SAFE(function() v15:AddSection({"Graphics / Haki Stats"})
 end, 12146)
 
@@ -14565,7 +15283,9 @@ end, 12693)
 --           SeaSkillWaterClear (skill floor above water, 45) / SeaM1Range (70) / SeaSkillRange (450) / SeaGunRange (500)
 IB_SAFE(function() task.spawn(function()
     local RunService = game:GetService("RunService")
+    local TweenService = game:GetService("TweenService")
     local VIM = game:GetService("VirtualInputManager")
+    local VU = game:GetService("VirtualUser")
     local DEALER = Vector3.new(-16927.451, 9.086, 433.864)
     local SAIL_TO = Vector3.new(-10000000, 31, 37016.25)
     local SAIL_Y = 31
@@ -14575,12 +15295,43 @@ IB_SAFE(function() task.spawn(function()
     local lastBuy, nearSince = 0, nil
     local boatC, boatT, tgtC, tgtT = nil, 0, nil, 0
     local lastWaterTop = nil
-    if not (getgenv()).SeaHover then (getgenv()).SeaHover = 60 end
-    if not (getgenv()).SeaM1Hover then (getgenv()).SeaM1Hover = 12 end
-    if not (getgenv()).SeaWaterClear then (getgenv()).SeaWaterClear = 14 end
-    if not (getgenv()).SeaSkillWaterClear then (getgenv()).SeaSkillWaterClear = 45 end
-    if not (getgenv()).SeaM1Range then (getgenv()).SeaM1Range = 70 end
-    if not (getgenv()).SeaSkillRange then (getgenv()).SeaSkillRange = 450 end
+
+    -- Configuration table with getgenv() overrides
+    local CONFIG = {
+        SPEED_FAR = 170,
+        SPEED_NEAR = 900,
+        NEAR_THRESHOLD = 90,
+        ARRIVE_HORIZONTAL = 3,
+        ARRIVE_VERTICAL = 3,
+        TARGET_REFRESH = 0.3,
+        DEALER_RANGE = 10,
+        BUY_COOLDOWN = 3,
+        SEAT_RANGE = 8,
+        SEAT_HOLD_TIME = 1.5,
+        SKILL_HOVER = 60,
+        M1_HOVER = 12,
+        SKILL_WATER_CLEAR = 45,
+        M1_WATER_CLEAR = 14,
+        SEA_SKILL_RANGE = 450,
+        SEA_M1_RANGE = 70,
+        SEA_GUN_RANGE = 500,
+        SKILL_LOOP_INTERVAL = 0.1,
+        M1_LOOP_INTERVAL = 0.12,
+        GUN_LOOP_INTERVAL = 0.12,
+        FAST_ATTACK_INTERVAL = 0.2,
+    }
+    local function cfg(key)
+        local gv = getgenv()
+        if gv["Sea" .. key] ~= nil then return gv["Sea" .. key] end
+        return CONFIG[key]
+    end
+
+    if not (getgenv()).SeaHover then (getgenv()).SeaHover = cfg("SKILL_HOVER") end
+    if not (getgenv()).SeaM1Hover then (getgenv()).SeaM1Hover = cfg("M1_HOVER") end
+    if not (getgenv()).SeaWaterClear then (getgenv()).SeaWaterClear = cfg("M1_WATER_CLEAR") end
+    if not (getgenv()).SeaSkillWaterClear then (getgenv()).SeaSkillWaterClear = cfg("SKILL_WATER_CLEAR") end
+    if not (getgenv()).SeaM1Range then (getgenv()).SeaM1Range = cfg("SEA_M1_RANGE") end
+    if not (getgenv()).SeaSkillRange then (getgenv()).SeaSkillRange = cfg("SEA_SKILL_RANGE") end
 
     -- the farm is on when "Auto Start farm" or any sea-event toggle is on
     local function farmOn()
@@ -14590,6 +15341,11 @@ IB_SAFE(function() task.spawn(function()
 
     -- Y of the top of the water plane (cached in case the plane streams out for a moment)
     local function waterTop()
+        local terrain = workspace:FindFirstChild("Terrain")
+        if terrain then
+            local ok, y = pcall(function() return terrain:WaterHeightAt(C.Position) end)
+            if ok and y then return y end
+        end
         local map = workspace:FindFirstChild("Map")
         local wp = map and map:FindFirstChild("WaterBase-Plane")
         if wp and wp:IsA("BasePart") then
@@ -14626,71 +15382,78 @@ IB_SAFE(function() task.spawn(function()
     -- skills are used ONLY on these (sea beasts + ship raids); everything else gets melee M1
     local function isSkillTarget(m)
         if not m then return false end
-        local n = m.Name
-        return n == "PirateGrandBrigade" or n == "PirateBrigade" or n == "FishBoat"
-            or n == "Leviathan" or (n:find("SeaBeast") ~= nil)
+        local n = m.Name:lower()
+        return n:find("seabeast") or n == "leviathan" or n:find("pirate.*brigade") or n:find("ship") or n:find("fishboat")
     end
 
     local function findTarget(from)
-        local enNames = {}
-        if _G.PGB then enNames.PirateGrandBrigade = true enNames.PirateBrigade = true end
-        if _G.FishBoat then enNames.FishBoat = true end
-        if _G.TerrorShark then enNames.Terrorshark = true end
-        if _G.Piranha then enNames.Piranha = true end
-        if _G.Shark then enNames.Shark = true end
-        if _G.MobCrew then enNames["Fish Crew Member"] = true end
-        if _G.HCM then enNames["Haunted Crew Member"] = true end
-        local wantBeast, wantLev = _G.SeaBeast1, _G.Leviathan1
-        local best, bestD = nil, 8000
-        local function consider(m)
-            if alive(m) then
-                local p = posOf(m)
-                if p then
-                    local d = (p - from).Magnitude
-                    if d < bestD then best, bestD = m, d end
+        -- Cache check: if target is still valid and recent, return cached
+        if tick() - tgtT < cfg("TARGET_REFRESH") and tgtC and alive(tgtC) then return tgtC end
+
+        local best, bestD = nil, math.huge
+        local wantBeast = _G.SeaBeast1 or _G.Leviathan1
+        local wantLev   = _G.Leviathan1
+        local containers = {
+            workspace:FindFirstChild("Enemies"),
+            workspace:FindFirstChild("SeaBeasts"),
+            workspace:FindFirstChild("Boats"),
+        }
+        for _, cont in ipairs(containers) do
+            if cont then
+                for _, m in ipairs(cont:GetChildren()) do
+                    if alive(m) then
+                        local nm = m.Name:lower()
+                        local want = false
+                        if wantBeast and nm:find("seabeast") then want = true end
+                        if wantLev   and nm == "leviathan"  then want = true end
+                        if _G.PGB and (nm:find("pirate.*brigade")) then want = true end
+                        if _G.FishBoat and nm:find("fishboat") then want = true end
+                        if _G.MobCrew and (nm:find("crew") or nm:find("haunted")) then want = true end
+                        if _G.Shark and nm == "shark" then want = true end
+                        if _G.TerrorShark and nm == "terrorshark" then want = true end
+                        if _G.Piranha and nm == "piranha" then want = true end
+                        if want then
+                            local p = posOf(m)
+                            if p then
+                                local d = (p.Position - from).Magnitude
+                                if d < bestD then bestD, best = d, m end
+                            end
+                        end
+                    end
                 end
             end
         end
-        if next(enNames) then
-            local en = workspace:FindFirstChild("Enemies")
-            if en then
-                for _, m in ipairs(en:GetChildren()) do
-                    if enNames[m.Name] then consider(m) end
-                end
-            end
-        end
-        if wantBeast or wantLev then
-            local sb = workspace:FindFirstChild("SeaBeasts")
-            if sb then
-                for _, m in ipairs(sb:GetChildren()) do
-                    local n = m.Name
-                    if (wantBeast and n:find("SeaBeast")) or (wantLev and n == "Leviathan") then consider(m) end
-                end
-            end
-        end
+        tgtT = tick()
+        tgtC = best
         return best
     end
 
-    local function moveTo(dest, hSpeed, dt, faceTo)
-        local cur = C.Position
-        local flat = Vector3.new(dest.X - cur.X, 0, dest.Z - cur.Z)
-        local hStep = hSpeed * dt
-        local nx, nz = dest.X, dest.Z
-        if flat.Magnitude > hStep then
-            local u = flat.Unit
-            nx, nz = cur.X + u.X * hStep, cur.Z + u.Z * hStep
+    -- Tween-based movement (replaces manual moveTo)
+    local activeTween = nil
+    local function moveToTween(dest, speed, faceTo)
+        if not live() then return false end
+        local char = plr.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return false end
+
+        local dist = (dest - hrp.Position).Magnitude
+        if dist < cfg("ARRIVE_HORIZONTAL") and math.abs(dest.Y - hrp.Position.Y) < cfg("ARRIVE_VERTICAL") then
+            return true -- already there
         end
-        local vStep = 600 * dt
-        local ny = cur.Y + math.clamp(dest.Y - cur.Y, -vStep, vStep)
-        local np = Vector3.new(nx, ny, nz)
-        local look = faceTo or dest
-        local fl = Vector3.new(look.X - np.X, 0, look.Z - np.Z)
-        if fl.Magnitude > 1 then
-            C.CFrame = CFrame.lookAt(np, np + fl)
-        else
-            C.CFrame = C.CFrame.Rotation + np
+
+        local duration = dist / speed
+        local info = TweenInfo.new(duration, Enum.EasingStyle.Linear)
+        local goal = { CFrame = CFrame.new(dest) }
+        if faceTo then
+            goal.CFrame = CFrame.lookAt(dest, faceTo)
         end
-        return Vector3.new(dest.X - np.X, 0, dest.Z - np.Z).Magnitude < 3 and math.abs(dest.Y - np.Y) < 3
+
+        if activeTween then activeTween:Cancel() end
+        activeTween = TweenService:Create(hrp, info, goal)
+        activeTween:Play()
+
+        -- Return false while moving, true when arrived
+        return false
     end
 
     -- skill loop: fires ONLY the keys ticked under "Skill Selection", ONLY at sea beasts / leviathan / ships
@@ -14700,160 +15463,170 @@ IB_SAFE(function() task.spawn(function()
         { "Blox Fruit", { "Z", "X", "C", "V", "F" } },
         { "Gun", { "Z", "X" } },
     }
-    task.spawn(function()
-        while live() and task.wait(0.1) do
-            if farmOn() and tgtC and alive(tgtC) and isSkillTarget(tgtC) then
-                local okS, errS = pcall(function()
-                    local sel = _G.SelectedSkills
-                    if not sel then return end
-                    local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-                    local tp = posOf(tgtC)
-                    if not (hrp and tp) then return end
-                    local h = plr.Character:FindFirstChildOfClass("Humanoid")
-                    if h and (h.SeatPart or h.Sit) then return end
-                    if (hrp.Position - tp).Magnitude > ((getgenv()).SeaSkillRange or 450) then return end
-                    local heldTool = plr.Character:FindFirstChildOfClass("Tool")
-                    local prevCat = heldTool and heldTool.ToolTip
-                    local firedAny = false
-                    for _, grp in ipairs(SKILL_ORDER) do
-                        if not (farmOn() and tgtC and alive(tgtC)) then break end
-                        local cat, keys = grp[1], grp[2]
-                        local set = sel[cat]
-                        local any = false
-                        if set then
-                            for _, k in ipairs(keys) do
-                                if set[k] then any = true break end
+
+    -- Module/Remote cache (resolved once)
+    local Modules, Net, RA, RH, ShootGunEvent
+    local function ensureNetCache()
+        if not Modules then Modules = replicated:FindFirstChild("Modules") end
+        if Modules and not Net then Net = Modules:FindFirstChild("Net") end
+        if Net then
+            if not RA then RA = Net:FindFirstChild("RE/RegisterAttack") end
+            if not RH then RH = Net:FindFirstChild("RE/RegisterHit") end
+            if not ShootGunEvent then ShootGunEvent = Net:FindFirstChild("RE/ShootGunEvent") end
+        end
+    end
+    ensureNetCache()
+
+    -- Consolidated combat tasks
+    local combatTasks = {}
+
+    local function startCombatLoops()
+        -- Stop existing
+        for _, t in pairs(combatTasks) do
+            if type(t) == "thread" then task.cancel(t) end
+        end
+        combatTasks = {}
+
+        ensureNetCache()
+
+        -- Skill loop
+        combatTasks.skill = task.spawn(function()
+            while live() and task.wait(cfg("SKILL_LOOP_INTERVAL")) do
+                if farmOn() and tgtC and alive(tgtC) and isSkillTarget(tgtC) then
+                    pcall(function()
+                        local sel = _G.SelectedSkills
+                        if not sel then return end
+                        local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+                        local tp = posOf(tgtC)
+                        if not (hrp and tp) then return end
+                        local h = plr.Character:FindFirstChildOfClass("Humanoid")
+                        if h and (h.SeatPart or h.Sit) then return end
+                        if (hrp.Position - tp.Position).Magnitude > cfg("SEA_SKILL_RANGE") then return end
+
+                        local heldTool = plr.Character:FindFirstChildOfClass("Tool")
+                        local prevCat = heldTool and heldTool.ToolTip
+                        local firedAny = false
+                        for _, grp in ipairs(SKILL_ORDER) do
+                            if not (farmOn() and tgtC and alive(tgtC)) then break end
+                            local cat, keys = grp[1], grp[2]
+                            local set = sel[cat]
+                            local any = false
+                            if set then
+                                for _, k in ipairs(keys) do if set[k] then any = true break end end
                             end
-                        end
-                        if any then
-                            firedAny = true
-                            weaponSc(cat)
-                            task.wait(0.15)
-                            for _, k in ipairs(keys) do
-                                if set[k] and alive(tgtC) then
-                                    local p = posOf(tgtC)
-                                    if p then MousePos = p end
-                                    VIM:SendKeyEvent(true, k, false, game)
-                                    VIM:SendKeyEvent(false, k, false, game)
-                                    task.wait(0.12)
+                            if any then
+                                firedAny = true
+                                weaponSc(cat)
+                                task.wait(0.15)
+                                for _, k in ipairs(keys) do
+                                    if set[k] and alive(tgtC) then
+                                        local p = posOf(tgtC)
+                                        if p then MousePos = p end
+                                        VIM:SendKeyEvent(true, k, false, game)
+                                        VIM:SendKeyEvent(false, k, false, game)
+                                        task.wait(0.12)
+                                    end
                                 end
                             end
                         end
-                    end
-                    if firedAny and prevCat and farmOn() and tgtC and alive(tgtC) then
-                        weaponSc(prevCat)
-                    end
-                end)
-                if not okS and not (getgenv()).SeaSkillErrShown then
-                    (getgenv()).SeaSkillErrShown = true
-                    warn("[ib fremmium] sea skill loop error: " .. tostring(errS))
+                        if firedAny and prevCat and farmOn() and tgtC and alive(tgtC) then
+                            weaponSc(prevCat)
+                        end
+                    end)
                 end
             end
-        end
-    end)
+        end)
 
-    -- M1 loop: melee basic attacks for Piranha / Shark / Terror Shark / Fish Crew / Haunted Crew (no skills)
-    task.spawn(function()
-        local modules = replicated:FindFirstChild("Modules")
-        local Net = modules and modules:FindFirstChild("Net")
-        local RA = Net and Net:FindFirstChild("RE/RegisterAttack")
-        local RH = Net and Net:FindFirstChild("RE/RegisterHit")
-        local VU = game:GetService("VirtualUser")
-        while live() and task.wait(0.12) do
-            if farmOn() and tgtC and alive(tgtC) and not isSkillTarget(tgtC) then
-                pcall(function()
-                    local char = plr.Character
-                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                    local h = char and char:FindFirstChildOfClass("Humanoid")
-                    local tp = posOf(tgtC)
-                    if not (hrp and h and tp) or h.SeatPart or h.Sit then return end
-                    if (hrp.Position - tp).Magnitude > ((getgenv()).SeaM1Range or 70) then return end
-                    local tool = char:FindFirstChildOfClass("Tool")
-                    if not (tool and tool.ToolTip == "Melee") then
-                        weaponSc("Melee")
-                        task.wait(0.15)
-                    end
-                    VU:CaptureController()
-                    VU:ClickButton1(Vector2.new(851, 158))
-                    local part = tgtC:FindFirstChild("Head") or tgtC:FindFirstChild("HumanoidRootPart") or tgtC.PrimaryPart
-                    if part and RA and RH then
-                        RA:FireServer(0)
-                        RH:FireServer(part, { { tgtC, part } })
-                    end
-                end)
+        -- M1 loop (Melee basic)
+        combatTasks.m1 = task.spawn(function()
+            while live() and task.wait(cfg("M1_LOOP_INTERVAL")) do
+                if farmOn() and tgtC and alive(tgtC) and not isSkillTarget(tgtC) then
+                    pcall(function()
+                        local char = plr.Character
+                        local hrp = char:FindFirstChild("HumanoidRootPart")
+                        local h = char:FindFirstChildOfClass("Humanoid")
+                        local tp = posOf(tgtC)
+                        if not (hrp and h and tp) or h.SeatPart or h.Sit then return end
+                        if (hrp.Position - tp.Position).Magnitude > cfg("SEA_M1_RANGE") then return end
+                        local tool = char:FindFirstChildOfClass("Tool")
+                        if not (tool and tool.ToolTip == "Melee") then
+                            weaponSc("Melee")
+                            task.wait(0.15)
+                        end
+                        VU:CaptureController()
+                        VU:ClickButton1(Vector2.new(851, 158))
+                        local part = tgtC:FindFirstChild("Head") or tgtC:FindFirstChild("HumanoidRootPart") or tgtC.PrimaryPart
+                        if part and RA and RH then
+                            RA:FireServer(0)
+                            RH:FireServer(part, { { tgtC, part } })
+                        end
+                    end)
+                end
             end
-        end
-    end)
+        end)
 
-    -- gun M1 on sea beasts / ship raids: fires the game's own ShootGunEvent straight at the target's body part (the same call your
-    -- gun aura and the gun mastery farm use). the gun aura only scans workspace.Enemies, and a plain screen click never reached
-    -- sea beasts (they live in workspace.SeaBeasts), which is why gun M1 did nothing on them. needs a gun in your hand.
-    -- range: getgenv().SeaGunRange (default 500)
-    task.spawn(function()
-        local VIM2 = game:GetService("VirtualInputManager")
-        local function gunEvent()
-            local modules = replicated:FindFirstChild("Modules")
-            local Net = modules and modules:FindFirstChild("Net")
-            return Net and Net:FindFirstChild("RE/ShootGunEvent")
-        end
+        -- Gun M1 loop
         local function hitPart(m)
             local p = m:FindFirstChild("HumanoidRootPart")
             if p and p:IsA("BasePart") then return p end
             if m.PrimaryPart then return m.PrimaryPart end
             return m:FindFirstChildWhichIsA("BasePart", true)
         end
-        while live() and task.wait(0.12) do
-            if farmOn() and tgtC and alive(tgtC) and isSkillTarget(tgtC) then
-                pcall(function()
-                    local char = plr.Character
-                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                    local h = char and char:FindFirstChildOfClass("Humanoid")
-                    local tool = char and char:FindFirstChildOfClass("Tool")
-                    local part = hitPart(tgtC)
-                    if not (hrp and h and tool and part) or h.SeatPart or h.Sit then return end
-                    if tool.ToolTip ~= "Gun" then return end
-                    if (hrp.Position - part.Position).Magnitude > ((getgenv()).SeaGunRange or 500) then return end
-                    MousePos = part.Position
-                    local shoot = gunEvent()
-                    if shoot then
-                        shoot:FireServer(part.Position, { part })
-                    else
-                        local cam = workspace.CurrentCamera
-                        local v = cam.ViewportSize
-                        VIM2:SendMouseButtonEvent(v.X / 2, v.Y / 2, 0, true, game, 0)
-                        task.wait(0.03)
-                        VIM2:SendMouseButtonEvent(v.X / 2, v.Y / 2, 0, false, game, 0)
-                    end
-                end)
+        combatTasks.gun = task.spawn(function()
+            while live() and task.wait(cfg("GUN_LOOP_INTERVAL")) do
+                if farmOn() and tgtC and alive(tgtC) and isSkillTarget(tgtC) then
+                    pcall(function()
+                        local char = plr.Character
+                        local hrp = char:FindFirstChild("HumanoidRootPart")
+                        local h = char:FindFirstChildOfClass("Humanoid")
+                        local tool = char:FindFirstChildOfClass("Tool")
+                        local part = hitPart(tgtC)
+                        if not (hrp and h and tool and part) or h.SeatPart or h.Sit then return end
+                        if tool.ToolTip ~= "Gun" then return end
+                        if (hrp.Position - part.Position).Magnitude > cfg("SEA_GUN_RANGE") then return end
+                        MousePos = part.Position
+                        local shoot = ShootGunEvent
+                        if shoot then
+                            shoot:FireServer(part.Position, { part })
+                        else
+                            local cam = workspace.CurrentCamera
+                            local v = cam.ViewportSize
+                            VIM:SendMouseButtonEvent(v.X/2, v.Y/2, 0, true, game, 0)
+                            task.wait(0.03)
+                            VIM:SendMouseButtonEvent(v.X/2, v.Y/2, 0, false, game, 0)
+                        end
+                    end)
+                end
             end
-        end
-    end)
+        end)
 
-    -- auto fast attack: melee / sword / fruit in hand -> fast attack stays ON (restarted if it was stopped).
-    -- the gun aura is never touched here, it only runs if you switch "Auto gun aura" on yourself.
-    -- turn this off with getgenv().SeaAutoFA = false
-    if getgenv().SeaAutoFA == nil then getgenv().SeaAutoFA = true end
-    task.spawn(function()
-        while live() and task.wait(0.2) do
-            if getgenv().SeaAutoFA then
-                pcall(function()
-                    local char = plr.Character
-                    local tool = char and char:FindFirstChildOfClass("Tool")
-                    if not tool or tool.ToolTip == "Gun" then return end
-                    if _G.Settings and not _G.Settings.FastAttack then _G.Settings.FastAttack = true end
-                    local fa = _G.FastAttackLoop1
-                    local faDead = not fa
-                    if fa then
-                        local okc, st = pcall(coroutine.status, fa)
-                        faDead = okc and st == "dead"
-                    end
-                    if StartAttacksWithMode and faDead then
-                        StartAttacksWithMode(_G.Settings.FastAttackMode or "Fast Attack")
-                    end
-                end)
+        -- Auto Fast Attack loop
+        if getgenv().SeaAutoFA == nil then getgenv().SeaAutoFA = true end
+        combatTasks.fastAttack = task.spawn(function()
+            while live() and task.wait(cfg("FAST_ATTACK_INTERVAL")) do
+                if getgenv().SeaAutoFA then
+                    pcall(function()
+                        local char = plr.Character
+                        local tool = char and char:FindFirstChildOfClass("Tool")
+                        if not tool or tool.ToolTip == "Gun" then return end
+                        if _G.Settings and not _G.Settings.FastAttack then _G.Settings.FastAttack = true end
+                        local fa = _G.FastAttackLoop1
+                        local faDead = not fa
+                        if fa then
+                            local okc, st = pcall(coroutine.status, fa)
+                            faDead = okc and st == "dead"
+                        end
+                        if StartAttacksWithMode and faDead then
+                            StartAttacksWithMode(_G.Settings.FastAttackMode or "Fast Attack")
+                        end
+                    end)
+                end
             end
-        end
-    end)
+        end)
+    end
+
+    -- Start combat loops
+    startCombatLoops()
 
     if getgenv().SeaHB then pcall(function() getgenv().SeaHB:Disconnect() end) end
     getgenv().SeaHB = RunService.Heartbeat:Connect(function(dt)
@@ -14863,11 +15636,11 @@ IB_SAFE(function() task.spawn(function()
             local hum = char and char:FindFirstChildOfClass("Humanoid")
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
             if not (hum and hrp) or hum.Health <= 0 then return end
-            local far = (getgenv()).TweenSpeedFar or 300
-            local near = (getgenv()).TweenSpeedNear or 900
+            local farSpeed  = cfg("SPEED_FAR")
+            local nearSpeed = cfg("SPEED_NEAR")
 
             -- 0) target first: if an enabled event exists, go kill it, seated or not
-            if not (tgtC and alive(tgtC)) or tick() - tgtT > 0.3 then
+            if not (tgtC and alive(tgtC)) or tick() - tgtT > cfg("TARGET_REFRESH") then
                 tgtT = tick()
                 tgtC = findTarget(hrp.Position)
             end
@@ -14879,21 +15652,23 @@ IB_SAFE(function() task.spawn(function()
                     hum:ChangeState(Enum.HumanoidStateType.Jumping)
                 end
                 local skillT = isSkillTarget(tgtC)
-                local hov = skillT and ((getgenv()).SeaHover or 60) or ((getgenv()).SeaM1Hover or 12)
-                local dest = tp + Vector3.new(0, hov, 0)
+                local hov = skillT and cfg("SKILL_HOVER") or cfg("M1_HOVER")
+                local dest = tp.Position + Vector3.new(0, hov, 0)
                 -- sea beasts / sharks sit below the surface: never hover lower than the TOP of the water plane + clearance
                 local top = waterTop()
                 if top then
-                    local minY = top + (skillT and ((getgenv()).SeaSkillWaterClear or 45) or ((getgenv()).SeaWaterClear or 14))
+                    local minY = top + (skillT and cfg("SKILL_WATER_CLEAR") or cfg("M1_WATER_CLEAR"))
                     if dest.Y < minY then dest = Vector3.new(dest.X, minY, dest.Z) end
                 end
-                moveTo(dest, near, dt, tp)
-                MousePos = tp
+
+                local speed = (dest - hrp.Position).Magnitude <= cfg("NEAR_THRESHOLD") and nearSpeed or farSpeed
+                moveToTween(dest, speed, tp.Position)
+                MousePos = tp.Position
                 -- no camera lock: skills are aimed through the MousePos aim hook (silent aim), so your camera stays free.
                 -- getgenv().SeaLockCamera = true brings the old camera lock back.
-                if (getgenv()).SeaLockCamera then
+                if cfg("SeaLockCamera") then
                     local cam = workspace.CurrentCamera
-                    if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, tp) end
+                    if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, tp.Position) end
                 end
                 return
             end
@@ -14911,8 +15686,9 @@ IB_SAFE(function() task.spawn(function()
             if not boat then
                 nearSince = nil
                 local d = (hrp.Position - DEALER).Magnitude
-                moveTo(DEALER, d <= 90 and near or far, dt)
-                if d <= 10 and tick() - lastBuy > 3 then
+                local spd = d <= cfg("NEAR_THRESHOLD") and nearSpeed or farSpeed
+                moveToTween(DEALER, spd)
+                if d <= cfg("DEALER_RANGE") and tick() - lastBuy > cfg("BUY_COOLDOWN") then
                     lastBuy = tick()
                     task.spawn(function()
                         pcall(function()
@@ -14930,10 +15706,11 @@ IB_SAFE(function() task.spawn(function()
             if hum.SeatPart ~= seat then
                 local seatPos = seat.Position + Vector3.new(0, 2, 0)
                 local d = (hrp.Position - seatPos).Magnitude
-                moveTo(seatPos, d <= 90 and near or far, dt)
-                if d <= 8 then
+                local spd = d <= cfg("NEAR_THRESHOLD") and nearSpeed or farSpeed
+                moveToTween(seatPos, spd)
+                if d <= cfg("SEAT_RANGE") then
                     nearSince = nearSince or tick()
-                    if tick() - nearSince > 1.5 then
+                    if tick() - nearSince > cfg("SEAT_HOLD_TIME") then
                         pcall(function() seat:Sit(hum) end)
                     end
                 else
@@ -14944,7 +15721,7 @@ IB_SAFE(function() task.spawn(function()
             nearSince = nil
 
             -- 3) seated, nothing to kill: keep sailing out to sea
-            moveTo(Vector3.new(SAIL_TO.X, SAIL_Y, SAIL_TO.Z), far, dt)
+            moveToTween(Vector3.new(SAIL_TO.X, SAIL_Y, SAIL_TO.Z), farSpeed)
         end)
     end)
 end)
