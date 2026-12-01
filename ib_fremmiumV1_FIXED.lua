@@ -1,4 +1,94 @@
 -- [ib fremmium: fixed] -------------------------------------------------
+-- [Delta compat prelude] only fills in functions the executor is MISSING.
+-- Anything the executor already provides (Medium etc.) is left untouched.
+do
+    local env = (getgenv and getgenv()) or getfenv(0)
+    local missing = {}
+    local function def(name, fn)
+        if env[name] == nil then
+            env[name] = fn
+            table.insert(missing, name)
+        end
+    end
+
+    def("getgenv", function() return env end)
+    def("newcclosure", function(f) return f end)
+    def("hookfunction", function(f) return f end)
+    def("getgc", function() return {} end)
+    def("getupvalues", function() return {} end)
+    def("setupvalue", function() end)
+    def("fireclickdetector", function() end)
+    def("firetouchinterest", function() end)
+    def("sethiddenproperty", function(o, p, v) return pcall(function() o[p] = v end) end)
+    def("setclipboard", function(t) if toclipboard then toclipboard(t) end end)
+    def("setreadonly", function(t, ro)
+        if ro then
+            if make_readonly then pcall(make_readonly, t) end
+        elseif make_writeable then
+            pcall(make_writeable, t)
+        end
+    end)
+
+    -- no filesystem: keep an in-memory store so settings code never errors
+    if env.writefile == nil or env.readfile == nil or env.isfile == nil then
+        local store = {}
+        env.writefile = function(p, c) store[p] = c end
+        env.readfile = function(p) return store[p] end
+        env.isfile = function(p) return store[p] ~= nil end
+        env.isfolder = env.isfolder or function() return true end
+        env.makefolder = env.makefolder or function() end
+        table.insert(missing, "filesystem")
+    end
+
+    -- no getrawmetatable: emulate the __namecall hook the script installs
+    -- through hookmetamethod, so the aim/gun redirect hooks still work.
+    if env.getrawmetatable == nil and env.hookmetamethod ~= nil then
+        local current, orig
+        orig = hookmetamethod(game, "__namecall", newcclosure(function(...)
+            if current then return current(...) end
+            return orig(...)
+        end))
+        local proxy = setmetatable({}, {
+            __index = function(_, k)
+                if k == "__namecall" then return current or orig end
+            end,
+            __newindex = function(_, k, v)
+                if k == "__namecall" then current = v end
+            end,
+        })
+        env.getrawmetatable = function(o)
+            if o == game then return proxy end
+            return getmetatable(o)
+        end
+        table.insert(missing, "getrawmetatable")
+    end
+
+    env.IB_MISSING = missing
+    if #missing > 0 then
+        warn("[ib fremmium] executor compat shims active for: " .. table.concat(missing, ", "))
+    end
+
+    -- HttpGet with fallbacks (some executors only expose request())
+    env.IB_HTTP = function(url)
+        local ok, res = pcall(function() return game:HttpGet(url) end)
+        if ok and type(res) == "string" and #res > 0 then return res end
+        local req = (syn and syn.request) or http_request or request
+        if req then
+            local ok2, r = pcall(req, { Url = url, Method = "GET" })
+            if ok2 and r and r.Body and #r.Body > 0 then return r.Body end
+        end
+        local ok3, res3 = pcall(function() return game:GetService("HttpService"):GetAsync(url) end)
+        if ok3 and res3 then return res3 end
+        error("HTTP GET failed: " .. tostring(url))
+    end
+end
+
+-- make sure the player exists before anything reads LocalPlayer
+do
+    local P = game:GetService("Players")
+    if not P.LocalPlayer then P:GetPropertyChangedSignal("LocalPlayer"):Wait() end
+end
+
 -- Wait for the game before touching anything
 if not game:IsLoaded() then game.Loaded:Wait() end
 
@@ -1515,7 +1605,19 @@ IB_SAFE(function()
         or (GetSetting("XenonTweenMode_Save", "TP") == "TP2") and 2 or 1
     _G.Stop_Tween = GetSetting("StopTween_Save", false) and true or false
     g.IB_LastTween = nil
+    g.IB_LastGoal = nil
+    g.IB_TweenUntil = 0
     shouldTween = false
+
+    -- True only while the character is actually being tweened. Used by the
+    -- NoClip loop so collisions are disabled during movement and restored
+    -- afterwards (walking through walls mid-tween was causing rubber-bands).
+    function IB_IsTweening()
+        local t = g.IB_LastTween
+        if t and t.PlaybackState == Enum.PlaybackState.Playing then return true end
+        if (g.IB_TweenUntil or 0) > os.clock() then return true end
+        return false
+    end
 
     -- The old Tween Easing dropdown only stored a string; map it for real here.
     local EASING = {
@@ -1574,6 +1676,7 @@ IB_SAFE(function()
         local speed = XenonSpeed(dist, mode)
         local duration = math.max(dist / speed, 0.01)
         local tween = TweenService:Create(part, TweenInfo.new(duration, XenonEasing()), { CFrame = goal })
+        g.IB_TweenUntil = math.max(g.IB_TweenUntil or 0, os.clock() + duration + 0.1)
         tween:Play()
         return tween, duration
     end
@@ -1584,6 +1687,7 @@ IB_SAFE(function()
             g.IB_LastTween = nil
         end
         g.IB_LastGoal = nil
+        g.IB_TweenUntil = 0
     end
 
     _tp = function(target)
@@ -1619,6 +1723,15 @@ IB_SAFE(function()
 
         shouldTween = true
         g.OnFarm = false
+
+        -- Drop collisions immediately so the very first tween frame cannot
+        -- snag on a wall/ledge. The NoClip loop below keeps it that way for
+        -- the whole tween and restores collisions when the tween ends.
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
+            end
+        end
 
         if HRP.Anchored then
             HRP.Anchored = false
@@ -1657,6 +1770,7 @@ IB_SAFE(function()
         local tween = TweenService:Create(C, TweenInfo.new(duration, XenonEasing()), { CFrame = target })
         g.IB_LastTween = tween
         g.IB_LastGoal = target.Position
+        g.IB_TweenUntil = os.clock() + duration + 0.1
         tween:Play()
 
         task.spawn(function()
@@ -3593,7 +3707,7 @@ end
 local bearlib
 IB_SAFE(function() for attempt = 1, 4 do
     local ok, lib = pcall(function()
-        return loadstring(game:HttpGet("https://raw.githubusercontent.com/realgengar/Library/main/remake.lua"))()
+        return loadstring(IB_HTTP("https://raw.githubusercontent.com/realgengar/Library/main/remake.lua"))()
     end)
     if ok and lib then
         bearlib = lib
@@ -3606,6 +3720,13 @@ end, 2690)
 IB_SAFE(function() if not bearlib then
     IB_ABORT = true
     warn("[ib fremmium] Could not load the GUI library. Check your internet / executor supports HttpGet + loadstring, then re-execute.")
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "ib fremmium",
+            Text = "GUI library failed to load. Check internet, then re-execute.",
+            Duration = 10,
+        })
+    end)
 end
 end, 2701)
 
@@ -4166,7 +4287,7 @@ IB_SAFE(function() v1:AddButton({
         local _place = game.PlaceId
         local _servers = Api .. _place .. "/servers/Public?sortOrder=Asc&limit=100"
         local function ListServers(cursor)
-            local Raw = game:HttpGet(_servers .. ((cursor and "&cursor=" .. cursor) or ""))
+            local Raw = IB_HTTP(_servers .. ((cursor and "&cursor=" .. cursor) or ""))
             return Http:JSONDecode(Raw)
         end
         local Server, Next
@@ -4310,6 +4431,8 @@ IB_SAFE(function() v4:AddToggle({
                 pcall(function() g.IB_LastTween:Cancel() end)
                 g.IB_LastTween = nil
             end
+            g.IB_LastGoal = nil
+            g.IB_TweenUntil = 0
             shouldTween = false
         end
     end
@@ -7088,7 +7211,7 @@ local AdminNames = {
 
 local function HopServer()
     local success = pcall(function()
-        local response = game:HttpGet(string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId))
+        local response = IB_HTTP(string.format("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100", game.PlaceId))
         local data = game:GetService("HttpService"):JSONDecode(response)
         if data and data.data then
             for _, server in ipairs(data.data) do
@@ -7153,7 +7276,10 @@ IB_SAFE(function() spawn(function()
         pcall(function()
             local char = player.Character
             if not char then return end
-            if _G.NoClip then
+            -- Auto-noclip while a tween is moving the character, even when the
+            -- No Clip toggle is off. Structures in the way were stopping the
+            -- tween and making the character snap back (rubber-band).
+            if _G.NoClip or (IB_IsTweening and IB_IsTweening()) then
                 for _, part in ipairs(char:GetDescendants()) do
                     if part:IsA("BasePart") and part.CanCollide then
                         part.CanCollide = false
