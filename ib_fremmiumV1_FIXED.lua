@@ -1,4 +1,12 @@
 -- [ib fremmium: fixed] -------------------------------------------------
+-- on-screen progress beacons (remove later): shows how far the script got on mobile
+function IB_BEACON(msg)
+    print("[ib beacon] " .. tostring(msg))
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {Title = "ib fremmium", Text = tostring(msg), Duration = 6})
+    end)
+end
+IB_BEACON("1 script started")
 -- [Delta compat prelude] only fills in functions the executor is MISSING.
 -- Anything the executor already provides (Medium etc.) is left untouched.
 do
@@ -3704,6 +3712,7 @@ local function performClick()
 end
 
 -- ===== Redz Hub GUI Library (RedzLib V5) + NewZyn-compatible adapter =====
+IB_BEACON("2 loading GUI library")
 local bearlib
 IB_SAFE(function() for attempt = 1, 4 do
     local ok, lib = pcall(function()
@@ -3730,6 +3739,7 @@ IB_SAFE(function() if not bearlib then
 end
 end, 2701)
 
+IB_BEACON(bearlib and "3 GUI library loaded" or "3 GUI library FAILED")
 -- Adapter: keeps every old NewZyn-style call working on top of RedzLib V5
 IB_SAFE(function()
 if bearlib and not bearlib.__ib_adapted then
@@ -16694,3 +16704,4 @@ IB_SAFE(function() v14:AddToggle({
     end
 })
 end, 12735)
+IB_BEACON("4 script finished loading")
