@@ -1500,10 +1500,91 @@ end;
 end, 1085)
 
 -- ===== QoL: unified smooth tween movement (ib_fremmium style) =====
+-- Tween engine ported from Xenon (TP / TP2 / TP3 distance-based speeds +
+-- _G.Stop_Tween). The Blox Fruit script still moves the invisible Rip_Indra
+-- proxy (`C`), so everything that already depends on it keeps working, but the
+-- timing now uses Xenon's tiers instead of one fixed speed. The old tween is
+-- cancelled before a new one starts, which is what removes the rubber-banding
+-- when farm loops call _tp every iteration.
 IB_SAFE(function()
     local g = getgenv()
     g.TweenSpeed = tonumber(GetSetting("TweenSpeed_Save", 300)) or 300
+    g.SmoothTween = GetSetting("SmoothTween_Save", true) and true or false
+    g.TweenEasing = GetSetting("TweenEasing_Save", "Linear")
+    g.XenonTweenMode = (GetSetting("XenonTweenMode_Save", "TP") == "TP3") and 3
+        or (GetSetting("XenonTweenMode_Save", "TP") == "TP2") and 2 or 1
+    _G.Stop_Tween = GetSetting("StopTween_Save", false) and true or false
+    g.IB_LastTween = nil
     shouldTween = false
+
+    -- The old Tween Easing dropdown only stored a string; map it for real here.
+    local EASING = {
+        Linear = Enum.EasingStyle.Linear,
+        Sine = Enum.EasingStyle.Sine,
+        Quad = Enum.EasingStyle.Quad,
+        Cubic = Enum.EasingStyle.Cubic,
+        Quint = Enum.EasingStyle.Quint,
+    }
+    function XenonEasing()
+        return EASING[g.TweenEasing] or Enum.EasingStyle.Linear
+    end
+
+    -- Xenon speed tiers (1 = TP, 2 = TP2, 3 = TP3)
+    function XenonSpeed(dist, mode)
+        dist = math.max(tonumber(dist) or 0, 0)
+        mode = tonumber(mode) or 1
+        local speed
+        if mode == 3 then
+            if dist < 250 then speed = 10000
+            elseif dist < 500 then speed = 500
+            elseif dist < 1000 then speed = 250
+            else speed = 250 end
+        elseif mode == 2 then
+            if dist < 150 then speed = 5000
+            elseif dist < 200 then speed = 1500
+            elseif dist < 300 then speed = 800
+            elseif dist < 500 then speed = 500
+            elseif dist < 1000 then speed = 250
+            else speed = 250 end
+        else
+            if dist < 250 then speed = 5000
+            elseif dist < 500 then speed = 650
+            elseif dist < 1000 then speed = 350
+            else speed = 250 end
+        end
+        -- Tween Speed slider still works: 300 = raw Xenon speed.
+        local mult = math.clamp((tonumber(g.TweenSpeed) or 300) / 300, 0.05, 10)
+        return math.max(speed * mult, 1)
+    end
+
+    -- Shared Xenon tween used by Axonic / other farm movement code.
+    -- Returns the tween and its duration, or nil when tweening is disabled.
+    function XenonTween(part, goal, mode)
+        if not part or not part.Parent or not goal then return nil, 0 end
+        if _G.Stop_Tween then return nil, 0 end
+        local dist = (goal.Position - part.Position).Magnitude
+        if dist < 0.05 then
+            part.CFrame = goal
+            return nil, 0
+        end
+        if g.SmoothTween == false then
+            part.CFrame = goal
+            return nil, 0
+        end
+        local speed = XenonSpeed(dist, mode)
+        local duration = math.max(dist / speed, 0.01)
+        local tween = TweenService:Create(part, TweenInfo.new(duration, XenonEasing()), { CFrame = goal })
+        tween:Play()
+        return tween, duration
+    end
+
+    local function stopActiveTween()
+        if g.IB_LastTween then
+            pcall(function() g.IB_LastTween:Cancel() end)
+            g.IB_LastTween = nil
+        end
+        g.IB_LastGoal = nil
+    end
 
     _tp = function(target)
         if not target then return end
@@ -1513,6 +1594,29 @@ IB_SAFE(function()
 
         if g.FruitGoing and not g.IB_AllowTp then return end
 
+        if _G.Stop_Tween then
+            shouldTween = false
+            stopActiveTween()
+            return
+        end
+
+        -- After a respawn the proxy can be thousands of studs away from the
+        -- new character. Pull it back before tweening so the tween starts at
+        -- the character instead of dragging the scene across the map.
+        if C and C.Parent == workspace and (C.Position - HRP.Position).Magnitude > 2500 then
+            stopActiveTween()
+            C.CFrame = HRP.CFrame
+        end
+
+        -- Same destination already being tweened: leave it alone. Farm loops
+        -- call _tp every few frames; restarting the tween each time was the
+        -- other half of the rubber-band/jitter problem.
+        if g.IB_LastTween and g.IB_LastGoal
+            and g.IB_LastTween.PlaybackState == Enum.PlaybackState.Playing
+            and (g.IB_LastGoal - target.Position).Magnitude < 2 then
+            return
+        end
+
         shouldTween = true
         g.OnFarm = false
 
@@ -1521,30 +1625,70 @@ IB_SAFE(function()
             task.wait()
         end
 
-        local dist = (target.Position - HRP.Position).Magnitude
-        local speed = g.TweenSpeed or 300
-        if speed < 1 then speed = 1 end
-
-        local info = TweenInfo.new(dist / speed, Enum.EasingStyle.Linear)
-        local tween = TweenService:Create(C, info, { CFrame = target })
-
-        if char.Humanoid.Sit == true then
-            C.CFrame = CFrame.new(C.Position.X, target.Y, C.Position.Z)
+        local dist = (target.Position - C.Position).Magnitude
+        if dist < 0.5 then
+            C.CFrame = target
+            g.OnFarm = true
+            return
         end
 
+        -- Cancel the previous tween first: overlapping tweens on the same part
+        -- were the main cause of the jitter/rubber-band while farming.
+        stopActiveTween()
+
+        if g.SmoothTween == false then
+            C.CFrame = target
+            g.OnFarm = true
+            return
+        end
+
+        -- Start every new tween from the character's actual position. The
+        -- proxy is invisible, so this avoids the follow loop teleporting the
+        -- character to a stale proxy spot before the tween begins.
+        C.CFrame = HRP.CFrame
+        if char.Humanoid and char.Humanoid.Sit == true then
+            -- keep the original boat behaviour: never tween below the water
+            C.CFrame = CFrame.new(C.Position.X, target.Y, C.Position.Z)
+        end
+        dist = (target.Position - C.Position).Magnitude
+
+        local speed = XenonSpeed(dist, g.XenonTweenMode)
+        local duration = math.max(dist / speed, 0.01)
+        local tween = TweenService:Create(C, TweenInfo.new(duration, XenonEasing()), { CFrame = target })
+        g.IB_LastTween = tween
+        g.IB_LastGoal = target.Position
         tween:Play()
 
         task.spawn(function()
+            -- Only an explicit Stop Tween aborts a running tween. The old
+            -- `not shouldTween` check is gone on purpose: one-shot teleports
+            -- have no active farm flag, so it used to cancel them mid-flight.
             while tween.PlaybackState == Enum.PlaybackState.Playing do
-                if not shouldTween then
-                    tween:Cancel()
+                if _G.Stop_Tween then
+                    pcall(function() tween:Cancel() end)
                     break
                 end
-                task.wait(.1)
+                task.wait(.05)
             end
-            g.OnFarm = true
+            if g.IB_LastTween == tween then
+                g.IB_LastTween = nil
+                g.IB_LastGoal = nil
+            end
+            if shouldTween and not _G.Stop_Tween then g.OnFarm = true end
         end)
     end
+
+    -- Xenon-style aliases. TP = normal, TP2 = close-range, TP3 = short-hop.
+    function _tpMode(target, mode)
+        local old = g.XenonTweenMode
+        g.XenonTweenMode = mode
+        _tp(target)
+        g.XenonTweenMode = old
+    end
+    TP = function(target) _tp(target) end
+    TP2 = function(target) _tpMode(target, 2) end
+    TP3 = function(target) _tpMode(target, 3) end
+    _G.IB_XenonTP = _tp
 
     TeleportToTarget = function(I)
         _tp(I)
@@ -1577,7 +1721,11 @@ IB_SAFE(function()
                 if g.OnFarm then
                     if C and C.Parent == workspace then
                         local e = I.Character and I.Character.PrimaryPart
-                        if e and (e.Position - C.Position).Magnitude <= 200 then
+                        -- Xenon tweens the whole distance in one go, so the
+                        -- follow range has to be larger than before. At 200
+                        -- studs any fast tween outran the snap and the loop
+                        -- kept yanking the proxy back (rubber-band effect).
+                        if e and (e.Position - C.Position).Magnitude <= 2500 then
                             e.CFrame = C.CFrame
                         else
                             C.CFrame = e.CFrame
@@ -4133,6 +4281,41 @@ IB_SAFE(function() v4:AddDropdown({
 })
 end, 3136)
 
+-- Xenon tween mode: TP / TP2 / TP3 use different distance-based speed tiers.
+IB_SAFE(function() v4:AddDropdown({
+    Name = "Tween Mode (Xenon)",
+    Options = {"TP", "TP2", "TP3"},
+    Default = GetSetting("XenonTweenMode_Save", "TP"),
+    Multi = false,
+    Callback = function(val)
+        getgenv().XenonTweenMode = (val == "TP3") and 3 or (val == "TP2") and 2 or 1
+        _G.SaveData["XenonTweenMode_Save"] = val
+        SaveSettings()
+    end
+})
+end, 12718)
+
+-- Xenon Stop_Tween switch: instantly cancels movement tweens.
+IB_SAFE(function() v4:AddToggle({
+    Name = "Stop Tween",
+    Default = GetSetting("StopTween_Save", false),
+    Callback = function(val)
+        _G.Stop_Tween = val
+        getgenv().Stop_Tween = val
+        _G.SaveData["StopTween_Save"] = val
+        SaveSettings()
+        if val then
+            local g = getgenv()
+            if g.IB_LastTween then
+                pcall(function() g.IB_LastTween:Cancel() end)
+                g.IB_LastTween = nil
+            end
+            shouldTween = false
+        end
+    end
+})
+end, 12719)
+
 IB_SAFE(function() v4:AddDropdown({
     Name = "Select target type",
     Options = TargetTypes,
@@ -5142,8 +5325,8 @@ IB_SAFE(function()
                 end
 
                 if distance > 8 then
-                    -- traveling: short constant-speed segments (no rubber-band on long trips)
-                    local travelSpeed = 250
+                    -- Xenon tween: full-distance, distance-based speed, no
+                    -- 120-stud segment stepping (that caused the jitter).
                     while running and characterRoot() == root and currentQuest() == quest do
                         local rr = mob and mob:FindFirstChild("HumanoidRootPart")
                         local g = (rr and rr.Position or quest.position.Position) + offset
@@ -5153,20 +5336,15 @@ IB_SAFE(function()
                         if not mob and findMob(quest.mob) then break end
                         if mob and (not mob.Parent or targetHumanoid.Health <= 0) then break end
 
-                        local step = math.min(d, 120)
-                        local nextPos = root.Position + dir.Unit * step
-                        local duration = math.max(step / travelSpeed, 0.05)
-                        local tween = tweens:Create(root, TweenInfo.new(duration, Enum.EasingStyle.Linear), {
-                            CFrame = CFrame.new(nextPos)
-                        })
+                        local tween = XenonTween(root, CFrame.new(g), 2)
+                        if not tween then task.wait(0.1) break end
                         local done = false
                         local connection = tween.Completed:Connect(function() done = true end)
-                        tween:Play()
 
                         repeat
                             root.AssemblyLinearVelocity = Vector3.zero
                             root.AssemblyAngularVelocity = Vector3.zero
-                            task.wait(0.1)
+                            task.wait(0.05)
                             equipMelee()
                             if mob then attack(mob) end
                         until done or not running or characterRoot() ~= root or currentQuest() ~= quest
@@ -5262,13 +5440,10 @@ IB_SAFE(function()
                         local dir = goal - root.Position
                         local d = dir.Magnitude
                         if d <= 6 then break end
-                        local step = math.min(d, 120)
-                        local tween = tweens:Create(root, TweenInfo.new(math.max(step / 250, 0.05), Enum.EasingStyle.Linear), {
-                            CFrame = CFrame.new(root.Position + dir.Unit * step)
-                        })
+                        local tween = XenonTween(root, CFrame.new(goal), 2)
+                        if not tween then break end
                         local done = false
                         local connection = tween.Completed:Connect(function() done = true end)
-                        tween:Play()
                         repeat
                             root.AssemblyLinearVelocity = Vector3.zero
                             root.AssemblyAngularVelocity = Vector3.zero
@@ -5325,13 +5500,10 @@ IB_SAFE(function()
                 local dir = WHIRLPOOL.Position - root.Position
                 local d = dir.Magnitude
                 if d <= 8 then break end
-                local step = math.min(d, 120)
-                local tween = tweens:Create(root, TweenInfo.new(math.max(step / 250, 0.05), Enum.EasingStyle.Linear), {
-                    CFrame = CFrame.new(root.Position + dir.Unit * step)
-                })
+                local tween = XenonTween(root, WHIRLPOOL, 2)
+                if not tween then break end
                 local done = false
                 local connection = tween.Completed:Connect(function() done = true end)
-                tween:Play()
                 repeat
                     root.AssemblyLinearVelocity = Vector3.zero
                     root.AssemblyAngularVelocity = Vector3.zero
@@ -16044,3 +16216,355 @@ IB_SAFE(function() task.spawn(function()
     end)
 end)
 end, 12717)
+
+-- ================================================================
+-- Xenon features that were genuinely missing from this build.
+-- (Only additions: nothing above is replaced, except the tween engine.)
+-- ================================================================
+
+-- Fly (Xenon PvP tab)
+IB_SAFE(function()
+    local g = getgenv()
+    g.Fly = GetSetting("Fly_Save", false) and true or false
+    g.FlySpeed = tonumber(GetSetting("FlySpeed_Save", 15)) or 15
+    g.IB_FlyKeys = g.IB_FlyKeys or { w = false, a = false, s = false, d = false }
+    g.IB_FlyConn = nil
+    g.IB_FlyInputs = g.IB_FlyInputs or {}
+
+    local RunService = game:GetService("RunService")
+    local UIS = game:GetService("UserInputService")
+
+    local function flyStop()
+        if g.IB_FlyConn then
+            pcall(function() g.IB_FlyConn:Disconnect() end)
+            g.IB_FlyConn = nil
+        end
+        local char = plr.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            for _, n in ipairs({ "IB_FlyPos", "IB_FlyGyro" }) do
+                local p = hrp:FindFirstChild(n)
+                if p then pcall(function() p:Destroy() end) end
+            end
+        end
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then pcall(function() hum.PlatformStand = false end) end
+        local keys = g.IB_FlyKeys
+        keys.w, keys.a, keys.s, keys.d = false, false, false, false
+    end
+
+    local function flyStart()
+        flyStop()
+        if not g.Fly then return end
+        local char = plr.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not hrp or not hum or hum.Health <= 0 then return end
+
+        local pos = Instance.new("BodyPosition")
+        pos.Name = "IB_FlyPos"
+        pos.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        pos.Position = hrp.Position
+        pos.Parent = hrp
+
+        local gyro = Instance.new("BodyGyro")
+        gyro.Name = "IB_FlyGyro"
+        gyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+        gyro.CFrame = hrp.CFrame
+        gyro.Parent = hrp
+
+        pcall(function() hum.PlatformStand = true end)
+        local speed = 1
+        g.IB_FlyConn = RunService.Heartbeat:Connect(function()
+            if not g.Fly then flyStop() return end
+            local c = plr.Character
+            local r = c and c:FindFirstChild("HumanoidRootPart")
+            if not r or not r.Parent or not pos.Parent or not gyro.Parent then flyStop() return end
+            local cam = workspace.CurrentCamera
+            local keys = g.IB_FlyKeys
+            local move = Vector3.zero
+            if keys.w then move = move + cam.CFrame.LookVector end
+            if keys.s then move = move - cam.CFrame.LookVector end
+            if keys.d then move = move + cam.CFrame.RightVector end
+            if keys.a then move = move - cam.CFrame.RightVector end
+            local maxSpeed = tonumber(g.FlySpeed) or 15
+            if move.Magnitude > 0 then
+                speed = math.min(speed + maxSpeed, maxSpeed)
+                pos.Position = r.Position + move.Unit * speed
+            else
+                speed = 1
+                pos.Position = r.Position
+            end
+            gyro.CFrame = cam.CFrame
+            r.AssemblyLinearVelocity = Vector3.zero
+            r.AssemblyAngularVelocity = Vector3.zero
+        end)
+    end
+
+    if not g.IB_FlyBound then
+        g.IB_FlyBound = true
+        table.insert(g.IB_FlyInputs, UIS.InputBegan:Connect(function(input, processed)
+            if processed then return end
+            local k = input.KeyCode
+            if k == Enum.KeyCode.W then g.IB_FlyKeys.w = true
+            elseif k == Enum.KeyCode.A then g.IB_FlyKeys.a = true
+            elseif k == Enum.KeyCode.S then g.IB_FlyKeys.s = true
+            elseif k == Enum.KeyCode.D then g.IB_FlyKeys.d = true end
+        end))
+        table.insert(g.IB_FlyInputs, UIS.InputEnded:Connect(function(input)
+            local k = input.KeyCode
+            if k == Enum.KeyCode.W then g.IB_FlyKeys.w = false
+            elseif k == Enum.KeyCode.A then g.IB_FlyKeys.a = false
+            elseif k == Enum.KeyCode.S then g.IB_FlyKeys.s = false
+            elseif k == Enum.KeyCode.D then g.IB_FlyKeys.d = false end
+        end))
+        plr.CharacterAdded:Connect(function()
+            task.wait(1)
+            if g.Fly then flyStart() end
+        end)
+    end
+
+    g.IB_FlyStart = flyStart
+    g.IB_FlyStop = flyStop
+    if g.Fly then task.spawn(flyStart) end
+end, 12720)
+
+IB_SAFE(function() v12:AddToggle({
+    Name = "Fly",
+    Default = GetSetting("Fly_Save", false),
+    Callback = function(val)
+        local g = getgenv()
+        g.Fly = val
+        _G.SaveData["Fly_Save"] = val
+        SaveSettings()
+        if val then
+            if g.IB_FlyStart then task.spawn(g.IB_FlyStart) end
+        else
+            if g.IB_FlyStop then g.IB_FlyStop() end
+        end
+    end
+})
+end, 12721)
+
+IB_SAFE(function() v12:AddSlider({
+    Name = "Fly Speed",
+    Min = 1,
+    Max = 50,
+    Default = tonumber(GetSetting("FlySpeed_Save", 15)) or 15,
+    Increment = 1,
+    Callback = function(val)
+        getgenv().FlySpeed = val
+        _G.SaveData["FlySpeed_Save"] = val
+        SaveSettings()
+    end
+})
+end, 12722)
+
+-- Dodge / Geppo no-cooldown loops (same idea as Xenon)
+IB_SAFE(function()
+    local g = getgenv()
+    g.IB_DodgeNoCool = GetSetting("DodgeNoCool_Save", false) and true or false
+    g.IB_GeppoNoCool = GetSetting("InfGeppo_Save", false) and true or false
+    task.spawn(function()
+        while task.wait(0.75) do
+            if g.IB_DodgeNoCool then
+                pcall(function()
+                    local dodge = plr.Character and plr.Character:FindFirstChild("Dodge")
+                    if not dodge then return end
+                    for _, fn in next, getgc() do
+                        if type(fn) == "function" then
+                            local env = getfenv(fn)
+                            if env and env.script == dodge then
+                                for i, v in next, getupvalues(fn) do
+                                    if tostring(v) == "0.4" then setupvalue(fn, i, 0) end
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+            if g.IB_GeppoNoCool then
+                pcall(function()
+                    local geppo = plr.Character and plr.Character:FindFirstChild("Geppo")
+                    if not geppo then return end
+                    for _, fn in next, getgc() do
+                        if type(fn) == "function" then
+                            local env = getfenv(fn)
+                            if env and env.script == geppo then
+                                for i, v in next, getupvalues(fn) do
+                                    if tostring(v) == "0" then setupvalue(fn, i, 0) end
+                                end
+                            end
+                        end
+                    end
+                end)
+            end
+        end
+    end)
+end, 12723)
+
+IB_SAFE(function() v12:AddToggle({
+    Name = "Dodge No Cooldown",
+    Default = GetSetting("DodgeNoCool_Save", false),
+    Callback = function(val)
+        getgenv().IB_DodgeNoCool = val
+        _G.SaveData["DodgeNoCool_Save"] = val
+        SaveSettings()
+    end
+})
+end, 12724)
+
+IB_SAFE(function() v12:AddToggle({
+    Name = "Infinity Geppo",
+    Default = GetSetting("InfGeppo_Save", false),
+    Callback = function(val)
+        getgenv().IB_GeppoNoCool = val
+        _G.SaveData["InfGeppo_Save"] = val
+        SaveSettings()
+    end
+})
+end, 12725)
+
+-- Auto PvP (Xenon Misc)
+IB_SAFE(function()
+    local g = getgenv()
+    g.AutoPvP = GetSetting("AutoPvP_Save", false) and true or false
+    task.spawn(function()
+        while task.wait(1) do
+            if g.AutoPvP then
+                pcall(function()
+                    replicated.Remotes.CommF_:InvokeServer("EnablePvp")
+                end)
+            end
+        end
+    end)
+end, 12726)
+
+IB_SAFE(function() v12:AddToggle({
+    Name = "Auto PvP Turn On",
+    Default = GetSetting("AutoPvP_Save", false),
+    Callback = function(val)
+        getgenv().AutoPvP = val
+        _G.SaveData["AutoPvP_Save"] = val
+        SaveSettings()
+        if val then
+            pcall(function() replicated.Remotes.CommF_:InvokeServer("EnablePvp") end)
+        end
+    end
+})
+end, 12727)
+
+-- Auto Teleport to a saved position (Xenon Misc)
+IB_SAFE(function()
+    local g = getgenv()
+    g.AutoTpSaved = GetSetting("AutoTpSaved_Save", false) and true or false
+    local saved = GetSetting("SavedSpawn_Save", nil)
+    if type(saved) == "table" and saved.x then
+        g.SavedSpawn = Vector3.new(saved.x, saved.y, saved.z)
+    end
+    task.spawn(function()
+        while task.wait(0.75) do
+            if g.AutoTpSaved and g.SavedSpawn and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                local hrp = plr.Character.HumanoidRootPart
+                if (hrp.Position - g.SavedSpawn).Magnitude > 8 then
+                    pcall(function() _tp(CFrame.new(g.SavedSpawn)) end)
+                end
+            end
+        end
+    end)
+end, 12728)
+
+IB_SAFE(function() v12:AddToggle({
+    Name = "Auto Teleport To Saved Position",
+    Default = GetSetting("AutoTpSaved_Save", false),
+    Callback = function(val)
+        getgenv().AutoTpSaved = val
+        _G.SaveData["AutoTpSaved_Save"] = val
+        SaveSettings()
+    end
+})
+end, 12729)
+
+IB_SAFE(function() v12:AddButton({
+    Name = "Save Current Position",
+    Callback = function()
+        local hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            local p = hrp.Position
+            getgenv().SavedSpawn = p
+            _G.SaveData["SavedSpawn_Save"] = { x = p.X, y = p.Y, z = p.Z }
+            SaveSettings()
+            pcall(function()
+                bearlib:Notify({ Title = "Saved", Message = "Position saved.", Duration = 3 })
+            end)
+        end
+    end
+})
+end, 12730)
+
+-- White Screen (Xenon Setting tab)
+IB_SAFE(function() v15:AddToggle({
+    Name = "White Screen",
+    Default = GetSetting("WhiteScreen_Save", false),
+    Callback = function(val)
+        _G.SaveData["WhiteScreen_Save"] = val
+        SaveSettings()
+        pcall(function()
+            game:GetService("RunService"):Set3dRenderingEnabled(not val)
+        end)
+    end
+})
+end, 12731)
+
+-- Auto Buy Legendary Sword (Xenon Shop tab)
+IB_SAFE(function()
+    local g = getgenv()
+    g.AutoBuyLegendarySword = GetSetting("AutoBuyLegendarySword_Save", false) and true or false
+    task.spawn(function()
+        while task.wait(5) do
+            if g.AutoBuyLegendarySword then
+                pcall(function()
+                    replicated.Remotes.CommF_:InvokeServer("LegendarySwordDealer", "2")
+                end)
+            end
+        end
+    end)
+end, 12732)
+
+IB_SAFE(function() v14:AddToggle({
+    Name = "Auto Buy Legendary Sword",
+    Default = GetSetting("AutoBuyLegendarySword_Save", false),
+    Callback = function(val)
+        getgenv().AutoBuyLegendarySword = val
+        _G.SaveData["AutoBuyLegendarySword_Save"] = val
+        SaveSettings()
+    end
+})
+end, 12733)
+
+-- Auto Buy Random Surprise (Xenon Shop > Bones)
+IB_SAFE(function()
+    local g = getgenv()
+    g.AutoBuyRandomSurprise = GetSetting("AutoBuyRandomSurprise_Save", false) and true or false
+    task.spawn(function()
+        while task.wait(3) do
+            if g.AutoBuyRandomSurprise then
+                pcall(function()
+                    replicated.Remotes.CommF_:InvokeServer("Bones", "Check")
+                    replicated.Remotes.CommF_:InvokeServer("Bones", "Buy", 1, 1)
+                end)
+            end
+        end
+    end)
+end, 12734)
+
+IB_SAFE(function() v14:AddToggle({
+    Name = "Auto Buy Random Surprise",
+    Default = GetSetting("AutoBuyRandomSurprise_Save", false),
+    Callback = function(val)
+        getgenv().AutoBuyRandomSurprise = val
+        _G.SaveData["AutoBuyRandomSurprise_Save"] = val
+        SaveSettings()
+    end
+})
+end, 12735)
